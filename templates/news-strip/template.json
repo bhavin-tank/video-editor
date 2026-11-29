@@ -1,0 +1,13 @@
+{
+  "title": "News picture strip",
+  "about": "A row of pictures with names that moves steadily from right to left under the news banner: categories, services, products. Sits above the part of the screen Instagram covers.",
+  "renderer": "hyperframes",
+  "kind": "overlay",
+  "duration": 12,
+  "fields": [
+    {"id": "photos", "label": "Pictures, in order", "type": "images", "default": []},
+    {"id": "names", "label": "Name under each picture, one per line", "type": "lines", "default": []},
+    {"id": "top", "label": "Top of the strip, percent of the height", "default": "70.6"},
+    {"id": "speed", "label": "Speed, percent of the width per second", "default": "15"}
+  ]
+}

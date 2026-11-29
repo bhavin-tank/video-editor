@@ -1,0 +1,42 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; background: transparent; }
+  #root { position: relative; width: {{W}}px; height: {{H}}px; overflow: hidden; background: transparent; font-family: var(--font); }
+  #band { position: absolute; left: calc(var(--u) * 4.5); right: calc(var(--u) * 4.5); height: calc(var(--u) * 19); overflow: hidden; }
+  #run { position: absolute; left: 0; top: 0; height: 100%; display: flex; gap: calc(var(--u) * 1.2); }
+  .card { position: relative; flex: none; width: calc(var(--u) * 23); height: 100%; box-sizing: border-box; border: calc(var(--u) * 0.45) solid #fff; background: #fff; overflow: hidden; }
+  .card img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .card span { position: absolute; left: 0; right: 0; bottom: 0; background: var(--accent); font-weight: 800; font-size: calc(var(--u) * 2.9); line-height: 1.55; text-align: center; white-space: nowrap; }
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="{{DURATION}}" data-width="{{W}}" data-height="{{H}}" data-fps="{{FPS}}">
+  <div id="band" class="clip" data-start="0" data-duration="{{DURATION}}" data-track-index="1"><div id="run"></div></div>
+</div>
+<!--VX_LIB-->
+<script>
+  VX.scene(function (d, tl, seconds) {
+    var band = document.getElementById("band"), run = document.getElementById("run");
+    band.style.top = (parseFloat(d.top) || 70.6) + "%";
+    var photos = d.photos || [];
+    var names = (Array.isArray(d.names) ? d.names : String(d.names || "").split("\n")).map(function (x) { return String(x).trim(); });
+    var ink = VX.ink(getComputedStyle(document.getElementById("root")).getPropertyValue("--accent"));
+    var u = Math.min(VX.width, VX.height) / 100, pitch = u * 24.2, view = VX.width - u * 9;
+    var speed = VX.width * (parseFloat(d.speed) || 15) / 100, travel = speed * seconds;
+    var need = photos.length ? Math.ceil((travel + view) / pitch) + 1 : 0;  // the row repeats if the run is longer than the pictures
+    for (var i = 0; i < need; i++) {
+      var k = i % photos.length, card = document.createElement("div"); card.className = "card";
+      var img = document.createElement("img"); img.src = photos[k]; img.alt = ""; card.appendChild(img);
+      if (names[k]) { var s = document.createElement("span"); s.textContent = names[k]; s.style.color = ink; card.appendChild(s); }
+      run.appendChild(card);
+    }
+    tl.fromTo(run, { x: view }, { x: view - travel, duration: seconds, ease: "none" }, 0);
+    tl.fromTo(band, { opacity: 0 }, { opacity: 1, duration: 0.2 }, 0.02);
+    tl.to(band, { opacity: 0, duration: 0.3 }, Math.max(0, seconds - 0.3));
+  });
+</script>
+</body>
+</html>

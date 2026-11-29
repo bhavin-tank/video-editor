@@ -7,6 +7,8 @@
   #root { position: relative; width: {{W}}px; height: {{H}}px; overflow: hidden; background: transparent; font-family: var(--font); color: var(--ink); }
   .stage { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: calc(var(--u) * 9); box-sizing: border-box; }
   .panel { position: absolute; inset: 0; background: var(--bg); }
+  .grid { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); gap: calc(var(--u) * 1); width: calc(100% + var(--u) * 18); margin: 0 calc(var(--u) * -9) calc(var(--u) * 8); }
+  .grid img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; display: block; }
   .logo { position: relative; max-width: 46%; max-height: 22%; object-fit: contain; margin-bottom: calc(var(--u) * 6); }
   .line { position: relative; font-weight: 700; font-size: calc(var(--u) * 8); line-height: 1.25; max-width: 100%; max-height: 40%; overflow: hidden; }
   .contact { position: relative; margin-top: calc(var(--u) * 4); padding: calc(var(--u) * 1.4) calc(var(--u) * 4); border-radius: calc(var(--u) * 5); background: var(--accent); color: var(--bg); font-family: var(--font-body); font-weight: 600; font-size: calc(var(--u) * 3.6); }
@@ -16,6 +18,7 @@
 <div id="root" data-composition-id="main" data-start="0" data-duration="{{DURATION}}" data-width="{{W}}" data-height="{{H}}" data-fps="{{FPS}}">
   <div id="stage" class="stage clip" data-start="0" data-duration="{{DURATION}}" data-track-index="1">
     <div class="panel"></div>
+    <div class="grid" id="grid"></div>
     <img class="logo" data-image="logo" alt="">
     <div class="line" data-text="line"></div>
     <div class="contact" data-text="contact"></div>
@@ -24,6 +27,10 @@
 <!--VX_LIB-->
 <script>
   VX.scene(function (d, tl, seconds) {
+    var grid = document.getElementById("grid"), photos = (d.photos || []).slice(0, 6);
+    if (!photos.length) grid.remove();
+    photos.forEach(function (src) { var im = document.createElement("img"); im.src = src; im.alt = ""; grid.appendChild(im); });
+    if (photos.length) tl.from(".grid img", { opacity: 0, scale: 1.08, duration: 0.4, stagger: 0.06, ease: "power2.out" }, 0.2);
     VX.fit(document.querySelector(".line"));
     tl.from(".panel", { opacity: 0, duration: 0.45, ease: "power1.out" }, 0)
       .from(".logo", { scale: 0.7, opacity: 0, duration: 0.5, ease: "back.out(1.6)" }, 0.3)

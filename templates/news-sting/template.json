@@ -1,0 +1,13 @@
+{
+  "title": "News sting",
+  "about": "A one-second BREAKING NEWS opening that fills the screen and wipes away to show the video. Covers the video while it plays.",
+  "renderer": "hyperframes",
+  "kind": "overlay",
+  "duration": 1.3,
+  "fields": [
+    {"id": "line1", "label": "First word", "default": "BREAKING"},
+    {"id": "line2", "label": "Second word", "default": "NEWS"},
+    {"id": "channel", "label": "Channel name", "default": "CITY NEWS"},
+    {"id": "alarm", "label": "Alarm colour", "default": "#D5121E"}
+  ]
+}

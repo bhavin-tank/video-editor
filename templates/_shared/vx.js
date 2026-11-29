@@ -28,6 +28,13 @@
         if (!v) el.remove(); else el.setAttribute("src", v);
       });
     },
+    /** White or near-black, whichever reads better on the given colour (a client's accent may be light or dark). */
+    ink: function (colour) {
+      var c = document.createElement("canvas").getContext("2d");
+      c.fillStyle = String(colour || "#000").trim(); c.fillRect(0, 0, 1, 1);
+      var p = c.getImageData(0, 0, 1, 1).data;
+      return (0.299 * p[0] + 0.587 * p[1] + 0.114 * p[2]) > 150 ? "#0E1726" : "#FFFFFF";
+    },
     /** Shrink text until it fits its box (long names, long Hindi lines). */
     fit: function (el, minScale) {
       if (!el) return;

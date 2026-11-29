@@ -1,0 +1,39 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; background: transparent; }
+  #root { position: relative; width: {{W}}px; height: {{H}}px; overflow: hidden; background: transparent; font-family: var(--font); --alarm: #D5121E; }
+  #panel { position: absolute; inset: 0; background: radial-gradient(circle at 50% 42%, var(--alarm) 0%, #7d0a11 100%); display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .stripe { position: absolute; left: -10%; width: 120%; height: calc(var(--u) * 2.2); background: #fff; }
+  .s1 { top: 30%; } .s2 { top: 66%; }
+  .w { color: #fff; font-weight: 900; font-size: calc(var(--u) * 17); line-height: 1.05; letter-spacing: 0.02em; white-space: nowrap; margin-top: -8%; }
+  .w2 { margin-top: 0; background: #fff; color: var(--alarm); padding: 0 calc(var(--u) * 3); }
+  .ch { margin-top: calc(var(--u) * 4); color: #fff; font-weight: 700; font-size: calc(var(--u) * 4); letter-spacing: 0.3em; }
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="{{DURATION}}" data-width="{{W}}" data-height="{{H}}" data-fps="{{FPS}}">
+  <div id="panel" class="clip" data-start="0" data-duration="{{DURATION}}" data-track-index="1">
+    <div class="stripe s1"></div><div class="stripe s2"></div>
+    <div class="w w1" data-text="line1"></div>
+    <div class="w w2" data-text="line2"></div>
+    <div class="ch" data-text="channel"></div>
+  </div>
+</div>
+<!--VX_LIB-->
+<script>
+  VX.scene(function (d, tl, seconds) {
+    if (d.alarm) document.getElementById("root").style.setProperty("--alarm", d.alarm);
+    var out = Math.max(0.5, seconds - 0.32);
+    tl.fromTo(".w1", { scale: 2.2, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.22, ease: "power4.out" }, 0.02)
+      .fromTo(".w2", { scale: 2.2, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.22, ease: "power4.out" }, 0.2)
+      .fromTo(".s1", { x: "-110%" }, { x: "0%", duration: 0.3, ease: "power3.out" }, 0.02)
+      .fromTo(".s2", { x: "110%" }, { x: "0%", duration: 0.3, ease: "power3.out" }, 0.02)
+      .fromTo(".ch", { opacity: 0 }, { opacity: 1, duration: 0.2 }, 0.38)
+      .fromTo("#panel", { yPercent: 0 }, { yPercent: -100, duration: 0.3, ease: "power3.in" }, out);
+  });
+</script>
+</body>
+</html>

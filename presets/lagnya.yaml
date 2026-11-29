@@ -1,0 +1,6 @@
+# Lagnya (lagnya.com): colours and logo read from the website on 2026-11-29.
+accent: "#5E0B15"        # maroon
+text: "#5E0B15"          # text on the cream background
+background: "#FDF6F0"    # cream
+background2: "#F3E4D8"
+logo: logos/lagnya.png

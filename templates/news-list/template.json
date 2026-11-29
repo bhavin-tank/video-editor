@@ -1,0 +1,12 @@
+{
+  "title": "News list",
+  "about": "Short items that pop in one under another at set times, at one side of the picture, as a presenter names them: services, points, prices.",
+  "renderer": "hyperframes",
+  "kind": "overlay",
+  "duration": 8,
+  "fields": [
+    {"id": "items", "label": "Items, one per line: seconds | text", "type": "lines", "default": ["0.5 | Makeup", "1.5 | Venue", "2.5 | Outfits", "3.5 | Catering"]},
+    {"id": "side", "label": "Side", "options": ["left", "right"], "default": "left"},
+    {"id": "top", "label": "Top of the list, percent of the height", "default": "17"}
+  ]
+}

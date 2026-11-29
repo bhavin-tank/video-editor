@@ -5,6 +5,7 @@
   "kind": "overlay",
   "duration": 3,
   "fields": [
+    {"id": "photos", "label": "Pictures in a grid above the logo (optional, up to 6)", "type": "images", "default": []},
     {
       "id": "line",
       "label": "Call to action",

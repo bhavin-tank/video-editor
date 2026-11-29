@@ -1,0 +1,123 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; background: transparent; }
+  #root { position: relative; width: {{W}}px; height: {{H}}px; overflow: hidden; background: transparent; font-family: var(--font); --alarm: #D5121E; --dark: #0E1726; }
+  .bug { position: absolute; left: calc(var(--u) * 4.5); top: 7.2%; display: flex; align-items: stretch; font-weight: 800; font-size: calc(var(--u) * 3.4); line-height: 1; letter-spacing: 0.04em; box-shadow: 0 calc(var(--u) * 0.4) calc(var(--u) * 1.2) rgba(0,0,0,0.25); }
+  .bug .a { background: var(--alarm); color: #fff; padding: calc(var(--u) * 1.3) calc(var(--u) * 1.6); }
+  .bug .b { background: #fff; color: var(--dark); padding: calc(var(--u) * 1.3) calc(var(--u) * 1.6); }
+  .live { position: absolute; right: calc(var(--u) * 4.5); top: 7.2%; display: flex; align-items: stretch; font-weight: 800; font-size: calc(var(--u) * 3); line-height: 1; letter-spacing: 0.06em; box-shadow: 0 calc(var(--u) * 0.4) calc(var(--u) * 1.2) rgba(0,0,0,0.25); }
+  .live .l { background: var(--alarm); color: #fff; padding: calc(var(--u) * 1.4) calc(var(--u) * 1.6); display: flex; align-items: center; gap: calc(var(--u) * 1); }
+  .live .dot { width: calc(var(--u) * 1.5); height: calc(var(--u) * 1.5); border-radius: 50%; background: #fff; }
+  .live .p { background: var(--dark); color: #fff; padding: calc(var(--u) * 1.4) calc(var(--u) * 1.6); }
+  .lower { position: absolute; left: 0; right: 0; top: 57.5%; }
+  .wide .lower { top: 68%; }
+  .tags { position: relative; height: calc(var(--u) * 5.6); margin-left: calc(var(--u) * 4.5); }
+  .tag { position: absolute; left: 0; bottom: 0; background: var(--alarm); color: #fff; font-weight: 800; font-size: calc(var(--u) * 3.3); line-height: 1.5; padding: calc(var(--u) * 0.5) calc(var(--u) * 2.2); letter-spacing: 0.03em; white-space: nowrap; opacity: 0; }
+  .bar { position: relative; height: calc(var(--u) * 10.5); background: #fff; margin: 0 calc(var(--u) * 4.5); border-left: calc(var(--u) * 1.2) solid var(--alarm); box-shadow: 0 calc(var(--u) * 0.6) calc(var(--u) * 2) rgba(0,0,0,0.3); overflow: hidden; }
+  .head { position: absolute; left: calc(var(--u) * 2.2); right: calc(var(--u) * 2); top: 0; bottom: 0; display: flex; align-items: center; color: var(--dark); font-weight: 800; font-size: calc(var(--u) * 5.2); line-height: 1.5; white-space: nowrap; overflow: hidden; opacity: 0; }
+  .ticker { position: relative; height: calc(var(--u) * 5.6); background: var(--dark); margin: 0 calc(var(--u) * 4.5); overflow: hidden; }
+  .run { position: absolute; left: 0; top: 0; height: 100%; display: flex; align-items: center; white-space: nowrap; color: #fff; font-family: var(--font-body); font-weight: 600; font-size: calc(var(--u) * 2.9); line-height: 1.5; }
+  .run.good { opacity: 0; }
+  #flash { position: absolute; inset: 0; background: #fff; opacity: 0; }
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="{{DURATION}}" data-width="{{W}}" data-height="{{H}}" data-fps="{{FPS}}">
+  <div id="all" class="clip" data-start="0" data-duration="{{DURATION}}" data-track-index="1">
+    <div class="bug"><div class="a" id="bugA"></div><div class="b" id="bugB"></div></div>
+    <div class="live"><div class="l"><div class="dot"></div>LIVE</div><div class="p" data-text="place"></div></div>
+    <div class="lower" id="lower">
+      <div class="tags" id="tags"></div>
+      <div class="bar" id="bar"></div>
+      <div class="ticker"><div class="run" id="run1"></div><div class="run good" id="run2"></div></div>
+    </div>
+    <div id="flash"></div>
+  </div>
+</div>
+<!--VX_LIB-->
+<script>
+  VX.scene(function (d, tl, seconds) {
+    var root = document.getElementById("root");
+    if (d.alarm) root.style.setProperty("--alarm", d.alarm);
+    var list = function (v) { return (Array.isArray(v) ? v : String(v || "").split("\n")).map(function (x) { return String(x).trim(); }).filter(Boolean); };
+    var words = String(d.channel || "NEWS").trim().split(/\s+/);
+    document.getElementById("bugA").textContent = words[0];
+    if (words.length > 1) document.getElementById("bugB").textContent = words.slice(1).join(" "); else document.getElementById("bugB").remove();
+    var good = parseFloat(d.good_from), until = parseFloat(d.until);
+    var accent = getComputedStyle(root).getPropertyValue("--accent").trim() || "#FFD400";
+    var end = isNaN(until) ? seconds : Math.min(until, seconds);
+    var onAccent = VX.ink(accent);
+    var logoBadge = d.badge === "logo" && VX.preset.logo;
+    if (logoBadge) {  // the client's logo in place of the first word
+      var box = document.getElementById("bugA");
+      box.textContent = ""; box.style.background = "#FDF6F0"; box.style.display = "flex"; box.style.alignItems = "center";
+      var im = document.createElement("img"); im.src = VX.preset.logo; im.alt = ""; im.style.height = "calc(var(--u) * 3.6)";
+      box.appendChild(im);
+      document.getElementById("bugB").style.background = accent; document.getElementById("bugB").style.color = onAccent;
+    }
+
+    // headlines
+    var heads = list(d.headlines).map(function (line) {
+      var p = line.split("|").map(function (x) { return x.trim(); });
+      return { at: parseFloat(p[0]) || 0, tag: p.length > 2 ? p[1] : "", text: p.length > 2 ? p.slice(2).join("|") : (p[1] || "") };
+    }).sort(function (a, b) { return a.at - b.at; });
+    var tags = document.getElementById("tags"), bar = document.getElementById("bar");
+    heads.forEach(function (h, i) {
+      var t = document.createElement("div"); t.className = "tag"; t.textContent = h.tag; tags.appendChild(t);
+      var e = document.createElement("div"); e.className = "head"; e.textContent = h.text; bar.appendChild(e);
+      VX.fit(e, 0.55);
+      var isGood = !isNaN(good) && h.at >= good - 0.01;
+      if (isGood) { t.style.background = accent; t.style.color = onAccent; }
+      var next = i + 1 < heads.length ? heads[i + 1].at : end + 1;
+      var same = i > 0 && heads[i - 1].tag === h.tag;
+      tl.fromTo(e, { opacity: 0, x: -60 }, { opacity: 1, x: 0, duration: 0.35, ease: "power3.out" }, h.at + 0.02);
+      tl.fromTo(t, { opacity: 0, y: same ? 0 : 30 }, { opacity: 1, y: 0, duration: same ? 0.02 : 0.3, ease: "power3.out" }, h.at + 0.02);
+      if (h.tag === "") tl.set(t, { opacity: 0 }, h.at + 0.05);
+      if (next <= end) {
+        tl.to(e, { opacity: 0, x: 60, duration: 0.18, ease: "power2.in" }, next - 0.18);
+        tl.to(t, { opacity: 0, duration: 0.05 }, next - 0.04);
+      }
+    });
+
+    // whole frame arrives and leaves
+    var first = heads.length ? heads[0].at : 0.3;
+    tl.fromTo(".bug", { x: -400, opacity: 0 }, { x: 0, opacity: 1, duration: 0.4, ease: "power3.out" }, Math.max(0.02, first - 0.25));
+    tl.fromTo(".live", { x: 400, opacity: 0 }, { x: 0, opacity: 1, duration: 0.4, ease: "power3.out" }, Math.max(0.02, first - 0.25));
+    tl.fromTo("#lower", { opacity: 0, y: 80 }, { opacity: 1, y: 0, duration: 0.4, ease: "power3.out" }, Math.max(0.02, first - 0.2));
+    tl.fromTo(".dot", { opacity: 1 }, { opacity: 0.15, duration: 0.5, ease: "power1.inOut", repeat: Math.max(1, Math.floor(seconds / 0.5)), yoyo: true }, 0.02);
+    if (end < seconds) tl.to("#all", { opacity: 0, duration: 0.3, ease: "power2.in" }, Math.max(0, end - 0.3));
+
+    // ticker: constant speed, text repeated to cover the whole run
+    var speed = VX.width * 0.16, travel = speed * seconds;
+    var fillRun = function (el, text) {
+      el.textContent = "";
+      var unit = "   " + text + "   •";
+      var s = document.createElement("span"); s.textContent = unit; el.appendChild(s);
+      var w = Math.max(1, s.getBoundingClientRect().width), n = Math.ceil((travel + VX.width * 2) / w);
+      s.textContent = new Array(n + 1).join(unit);
+      tl.fromTo(el, { x: VX.width * 0.5 }, { x: VX.width * 0.5 - travel, duration: seconds, ease: "none" }, 0);
+    };
+    fillRun(document.getElementById("run1"), String(d.ticker || ""));
+    if (!isNaN(good) && d.ticker_good) fillRun(document.getElementById("run2"), String(d.ticker_good)); else document.getElementById("run2").remove();
+
+    // the look turns from alarm to the client's colour
+    if (!isNaN(good)) {
+      tl.to(logoBadge ? ".live .l" : "#bugA, .live .l", { backgroundColor: accent, color: onAccent, duration: 0.3 }, good);
+      tl.to(".dot", { backgroundColor: onAccent, duration: 0.3 }, good);
+      tl.to("#bar", { borderLeftColor: accent, duration: 0.3 }, good);
+      if (d.ticker_good) { tl.to("#run1", { opacity: 0, duration: 0.25 }, good); tl.to("#run2", { opacity: 1, duration: 0.25 }, good + 0.05); }
+    }
+
+    list(d.flashes).forEach(function (x) {
+      var at = parseFloat(x);
+      if (isNaN(at)) return;
+      tl.fromTo("#flash", { opacity: 0 }, { opacity: 0.9, duration: 0.07, ease: "none" }, Math.max(0.02, at - 0.07));
+      tl.to("#flash", { opacity: 0, duration: 0.22, ease: "power2.out" }, at);
+    });
+  });
+</script>
+</body>
+</html>

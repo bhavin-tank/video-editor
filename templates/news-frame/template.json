@@ -1,0 +1,19 @@
+{
+  "title": "News frame",
+  "about": "The look of a news bulletin over a cut: channel badge, LIVE mark with a place, a headline banner whose headline changes at set times, a moving ticker and white flashes on cuts. Runs for the whole cut. The banner sits over the lower middle, clear of Instagram's buttons.",
+  "renderer": "hyperframes",
+  "kind": "overlay",
+  "duration": 30,
+  "fields": [
+    {"id": "channel", "label": "Channel name (first word is boxed)", "default": "CITY NEWS"},
+    {"id": "place", "label": "Place beside LIVE", "default": "RAJKOT"},
+    {"id": "headlines", "label": "Headlines, one per line: seconds | tag | headline", "type": "lines", "default": ["0.5 | BREAKING | Big news from the city", "4 | BREAKING | A second headline follows"]},
+    {"id": "ticker", "label": "Ticker text", "default": "Breaking news  •  More details follow  •  Stay with us"},
+    {"id": "good_from", "label": "Second from which the look turns from alarm to the client's colour (empty: never)", "default": ""},
+    {"id": "ticker_good", "label": "Ticker text after that", "default": ""},
+    {"id": "flashes", "label": "Seconds of white flashes, one per line", "type": "lines", "default": []},
+    {"id": "until", "label": "Second at which the frame leaves (empty: stays to the end)", "default": ""},
+    {"id": "badge", "label": "Channel badge shows", "options": ["name", "logo"], "default": "name"},
+    {"id": "alarm", "label": "Alarm colour", "default": "#D5121E"}
+  ]
+}
