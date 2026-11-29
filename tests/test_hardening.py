@@ -254,7 +254,7 @@ def test_transcriber_retries_empty_stretches_and_drops_words_at_one_instant(tmp_
             if f.name == "chunk_00000.wav":  # the first try of the long stretch: one made-up word for eight seconds of speech
                 items = [item("Scient.com", 0.1, 0.5)]
             elif f.name.startswith("chunk_00000_r"):
-                items = [item(f"w{k}", k * 0.5, k * 0.5 + 0.4) for k in range(12)]
+                items = [item(f"w{k}", k * 0.5, k * 0.5 + 0.4) for k in range(16)]
             else:  # the second stretch: fine, but it ends by writing the next sentence at its last instant, and one word after its end
                 items = [item("one", 0.2, 0.6), item("two", 0.7, 1.1), item("three", 1.2, 1.6), item("four", 1.7, 2.0), item("five", 2.1, 2.5),
                          item("next", 3.98, 3.98), item("sentence", 3.98, 3.98), item("here", 3.98, 3.98), item("late", 4.3, 4.6)]
@@ -266,7 +266,7 @@ def test_transcriber_retries_empty_stretches_and_drops_words_at_one_instant(tmp_
     notes: list[str] = []
     got = transcribe.run_whisper(wav, "gu", log=notes.append)
     words = [w["w"] for w in got["words"]]
-    assert words == [f"w{k}" for k in range(12)] + ["one", "two", "three", "four", "five"] and got["weak_stretches"] == 0
+    assert words == [f"w{k}" for k in range(16)] + ["one", "two", "three", "four", "five"] and got["weak_stretches"] == 0
     assert calls == [["chunk_00000.wav", "chunk_00001.wav"], ["chunk_00000_r0.wav"]]  # only the failed stretch is tried again, once is enough
     assert got["words"][0]["s"] == 0.8 and "tried again; all fine now" in notes[0]  # the retry began 0.2s earlier and its times follow
 
@@ -279,3 +279,48 @@ def test_transcribe_remembers_the_language(job, footage, monkeypatch):
     assert "language is now 'gu'" in r.output and "CHECK: 1 stretch(es) may be wrong" in r.output
     assert Job(job.root).config["language"] == "gu"
     assert "language is now" not in CliRunner().invoke(app, ["transcribe", str(job.root), str(footage / "camA" / "talk.mp4"), "-l", "gu"]).output
+
+
+def test_a_long_stretch_that_stops_early_is_carried_on(tmp_path, monkeypatch):
+    """Real Gujarati footage: Whisper wrote about 8 seconds of a 21-second stretch and stopped, its last word cut short
+    with an end time stretched to the end of the stretch. The rest is heard again from that word."""
+    import json
+    import wave
+    from pathlib import Path
+
+    from engine import transcribe
+
+    wav = tmp_path / "a.wav"
+    with wave.open(str(wav), "wb") as f:
+        f.setnchannels(1)
+        f.setsampwidth(2)
+        f.setframerate(16000)
+        f.writeframes(b"\0\0" * 16000 * 22)
+    (tmp_path / "model.bin").write_text("x")
+    monkeypatch.setattr(transcribe, "MODEL", tmp_path / "model.bin")
+    monkeypatch.setattr(transcribe, "speech_regions", lambda _wav, _d: [(1.0, 21.0)])
+    calls: list[str] = []
+
+    def item(text: str, a: float, b: float) -> dict:
+        return {"text": text, "offsets": {"from": int(a * 1000), "to": int(b * 1000)}}
+
+    def fake_whisper(args, **_):
+        for f in [Path(a) for a in args if str(a).endswith(".wav")]:
+            calls.append(f.name)
+            with wave.open(str(f)) as w:
+                length = w.getnframes() / w.getframerate()
+            begin = 21.0 - length  # where in the recording this piece starts
+            said = [(f"w{k}", 1.0 + k * 0.5) for k in range(40)]  # a word every half second, from 1.0 to 20.5
+            heard = [(t, at) for t, at in said if at >= begin - 0.01][:16]  # only 16 words fit in one pass
+            items = [item(t, at - begin, at - begin + 0.4) for t, at in heard]
+            if len(heard) == 16 and heard[-1][1] < 20.0:
+                items[-1] = item("cut", heard[-1][1] - begin, length)  # the last one is mangled and runs to the end
+            Path(str(f) + ".json").write_text(json.dumps({"result": {"language": "gu"}, "transcription": items}))
+
+    monkeypatch.setattr(transcribe, "run", fake_whisper)
+    notes: list[str] = []
+    got = transcribe.run_whisper(wav, "gu", log=notes.append)
+    assert [w["w"] for w in got["words"]] == [f"w{k}" for k in range(40)]  # every word once, none mangled
+    assert [round(w["s"], 2) for w in got["words"]] == [round(1.0 + k * 0.5, 2) for k in range(40)]
+    assert calls == ["chunk_00000.wav", "chunk_00000_c0.wav", "chunk_00000_c1.wav"]
+    assert "stopped early" in notes[0]

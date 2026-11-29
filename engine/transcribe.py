@@ -12,7 +12,7 @@ from .catalog import FileRow
 from .ff import FFError, ffmpeg, run
 from .job import Job
 
-TRANSCRIPT_VERSION = 3
+TRANSCRIPT_VERSION = 4
 REGION_PAD = 0.12  # seconds kept around each spoken stretch
 REGION_JOIN = 0.30  # stretches closer than this are one
 MODEL_DIR = Path.home() / ".cache/vx/models"
@@ -76,6 +76,17 @@ def _parse(json_path: Path, offset: float, limit: float) -> tuple[list[dict], st
 
 MIN_WORDS_PER_SECOND = 0.6  # people say 2 to 4 words a second; far fewer over a stretch the voice model called speech means Whisper failed
 RETRY_SHIFTS = (-0.2, 0.15, -0.45)  # seconds to move a stretch's start when trying it again
+STALL_GAP = 2.0  # the voice model splits stretches at pauses of 0.3s, so this long without a word inside one means Whisper stopped writing
+STALL_ROUNDS = 12
+
+
+def _stalled(words: list[dict], end: float) -> int | None:
+    """Index of the word after which Whisper went quiet although the stretch carried on, or None."""
+    for i, w in enumerate(words):
+        following = words[i + 1]["s"] if i + 1 < len(words) else end
+        if following - min(w["e"], w["s"] + 1.0) > STALL_GAP:  # a last word's end is often stretched to the end of the stretch
+            return i
+    return None
 
 
 def _cut(wav: Path, start: float, end: float, out: Path) -> None:
@@ -135,6 +146,31 @@ def run_whisper(wav: Path, language: str, prompt: str | None = None, log=None) -
     still = sum(weak(n) for n in range(len(regions)))
     if log and retried:
         log(f"{retried} spoken stretch(es) came back nearly empty and were tried again" + (f"; {still} still look wrong: check those captions" if still else "; all fine now"))
+    # Whisper can stop writing partway through a long stretch (Gujarati fills its limit of text per pass in about
+    # 8 seconds), sometimes putting one last word at the very end. Carry on from the word it stopped at.
+    continued, tried = set(), set()
+    for k in range(STALL_ROUNDS):
+        again = []
+        for n in range(len(regions)):
+            at = _stalled(found[n][0], regions[n][1])
+            if at is None:
+                continue
+            start = found[n][0][at]["s"]  # the word it stopped at is often cut short: hear it again
+            if (n, start) in tried:
+                start = round(found[n][0][at]["s"] + 0.3, 3)
+            if (n, start) in tried or regions[n][1] - start < 0.5:
+                continue
+            tried.add((n, start))
+            again.append((n, start, regions[n][1]))
+        if not again:
+            break
+        for (n, start, _), got in zip(again, attempt(again, f"_c{k}").values()):
+            if got[0]:
+                found[n] = ([w for w in found[n][0] if w["s"] < start - 0.001] + got[0], found[n][1])
+                continued.add(n)
+    if log and continued:
+        log(f"{len(continued)} long stretch(es) stopped early and were carried on from where they stopped")
+    still = sum(weak(n) for n in range(len(regions)))
     words: list[dict] = []
     detected = language
     for n in range(len(regions)):
