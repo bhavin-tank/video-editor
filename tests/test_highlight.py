@@ -150,3 +150,28 @@ def test_search_across_jobs(wjob, tmp_path):
     with pytest.raises(ValueError, match="Type what to look for"):
         search.search("  ")
     assert other.root.exists()
+
+
+def test_stabilised_clip_moves_less(wjob, wedding, tmp_path):
+    from engine.edl import EDL
+    from engine.ff import ffmpeg
+
+    def cut(title: str, **kw) -> EDL:
+        return EDL.model_validate({"title": title, "output": {"width": 960, "height": 540, "fps": 30}, "sources": {"x": {"path": str(wedding / "camA" / "shaky.mp4")}},
+                                   "segments": [{"id": "s1", "source": "x", "in": 0.5, "out": 3.0, **kw}]})
+
+    def movement(video) -> float:  # average change from one frame to the next, in the middle of the picture
+        out = tmp_path / "m.txt"
+        ffmpeg("-i", video, "-vf", "crop=iw/2:ih/2,tblend=all_mode=difference,signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=" + str(out), "-f", "null", "-")
+        values = [float(line.split("=")[1]) for line in out.read_text().splitlines() if "YAVG" in line][2:]
+        return sum(values) / len(values)
+
+    lines: list[str] = []
+    shaky, _ = render.render(wjob, cut("shaky"), "draft", log=lambda _: None)
+    steady, _ = render.render(wjob, cut("steady", stabilize=True), "draft", log=lines.append)
+    assert any("measure shake s1" in line for line in lines)
+    assert abs(probe(steady).duration - probe(shaky).duration) < 0.04
+    assert movement(steady) < movement(shaky) * 0.7, (movement(steady), movement(shaky))
+    lines.clear()
+    render.render(wjob, cut("steady again", stabilize=True), "draft", log=lines.append)
+    assert not lines or not any("measure" in line or "render s1" in line for line in lines)  # measured and drawn once

@@ -76,6 +76,8 @@ def build(job: Job, edl: EDL, graphics_files: dict[str, Path] | None = None) -> 
             c.effects.append(otio.schema.LinearTimeWarp(name="speed", time_scalar=seg.speed))
         if seg.note and not seg.ramp:
             c.metadata["vx_note"] = seg.note
+        if seg.stabilize:  # an editing program has its own stabiliser; the timeline only says where it was used
+            c.metadata["vx_stabilize"] = True
         return c
 
     v1 = otio.schema.Track(name="V1 main", kind=otio.schema.TrackKind.Video)

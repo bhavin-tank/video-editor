@@ -21,6 +21,11 @@ Rules that prevent silent failures. Each one exists because breaking it produced
 - A ramped clip's length is the sum of source time divided by speed. For a straight-line change of speed that sum is a logarithm; work it out exactly and use the same pieces for the length and for the picture's timing, or sound and later clips drift.
 - A dissolve next to a ramped clip uses the speed the clip has at the cut, not the ramp.
 
+## Stabilising
+
+- Measure a clip's shake on the same frames the stabiliser will later read: same file, same start, same colour filters before it. It runs before any change of speed, size or framing.
+- Put `format=yuv420p` before the stabiliser. On 10-bit HDR phone footage, the stabiliser followed by a colour filter crashed FFmpeg (found in the first version of this project).
+
 ## Overlays
 
 - B-roll and graphics overlays need `setpts=PTS-STARTPTS+<start>/TB` and `overlay=eof_action=pass`. Without the shift the overlay plays before its window opens and shows a frozen last frame.
@@ -43,7 +48,11 @@ Rules that prevent silent failures. Each one exists because breaking it produced
 
 - Never transcribe a whole file in one Whisper pass. It skipped a repeated take and placed later words seconds away from where they were spoken. Split at real silences (voice-activity model) and transcribe each spoken stretch on its own, then offset the times.
 - Whisper's word times inside a stretch touch each other, so a gap between words is not proof of silence. Only gaps between stretches are real.
-- Set the job language (`language: hi` in `job.yaml`) when known; auto-detect is decided per stretch and can flip on short ones.
+- Set the job language (`language: hi` in `job.yaml`) when known; auto-detect is decided per stretch and can flip on short ones. A language given to `vx transcribe -l` is saved as the job's language: left unsaved, the pack and the captions looked for a transcript in another language and found none.
+- Whisper can fail on a clean stretch for no visible reason. On real, noisy footage a 9-second Gujarati sentence came back as one made-up word ("Scientрет.com"), and came back complete when the stretch started 20 ms earlier or later. A stretch with far fewer words than its length allows (under 0.6 a second) is tried again from a shifted start, and reported if it is still wrong.
+- Whisper sometimes ends a stretch by writing the start of the next sentence, every word stamped at the stretch's last instant. Three or more words at one instant, and any word timed after its stretch ends, are dropped; the next stretch has them properly.
+- Whisper can write Gujarati speech in Devanagari letters. The two scripts sit in the same order in Unicode, so the letters are moved across when the transcript's language is Gujarati; the saved transcript keeps what the model wrote. (With whisper.cpp large-v3 and `-l gu` the three test clips came out in Gujarati script already.)
+- Compare a new transcript with the number of words the speech length suggests before trusting it. A count of 4 words for 20 seconds was the only sign that anything was wrong.
 
 ## Text in Indic scripts
 
@@ -95,6 +104,10 @@ Rules that prevent silent failures. Each one exists because breaking it produced
 - Check free disk space before a render, not after it fails: a full disk half-way leaves broken cache files.
 - A drive that is not connected must be named in the message. An empty job list looks like lost work.
 - A spending cap has to be enforced twice: refuse to start when it is reached, and hand the remainder to the tool as its own budget so one long turn cannot pass it.
+
+## Setting up a machine
+
+- In a shell script with `pipefail`, never pipe a long listing into `grep -q`: grep stops at the first match, the listing command is cut off and its failure becomes the result, so a filter that exists is reported missing. Save the listing to a variable and search that.
 
 ## Caching
 

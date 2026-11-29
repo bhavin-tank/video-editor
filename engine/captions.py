@@ -26,6 +26,19 @@ def script_of(text: str) -> str:
     return "latin"
 
 
+_EDGES = " \t.,!?;:'\"()[]{}-–—…।॥‘’“”"
+
+
+def word_key(word: str) -> str:
+    """A word reduced for comparing: no punctuation around it, lower case, and Gujarati and Devanagari spellings made equal."""
+    core = word.strip(_EDGES).lower()
+    return "".join(chr(ord(c) - 0x180) if 0x0A80 <= ord(c) <= 0x0AFF else c for c in core)
+
+
+def emphasised(c: Captions) -> set[str]:
+    return {word_key(w) for w in c.emphasis if word_key(w)}
+
+
 def timeline_words(job: Job, edl: EDL) -> list[dict]:
     """Every spoken word of the cut, with times on the output timeline."""
     out: list[dict] = []
@@ -115,8 +128,10 @@ def pop_data(words: list[dict], c: Captions) -> dict:
     """Field values for the `caption-words` template: the same lines and times the plain captions would show."""
     script = next((s for s in (script_of(w["w"]) for w in words) if s != "latin"), "latin")
     lines = [[{"w": w["w"], "s": w["s"], "e": w["e"]} for w in g] for g in groups(words, c.max_words)]
+    strong = emphasised(c)
+    lines = [[{**w, "em": True} if word_key(w["w"]) in strong else w for w in g] for g in lines]
     return {"groups": lines, "color": c.color, "highlight": c.highlight, "outline": c.outline, "size": c.size, "position": c.position,
-            "font": c.font or FONTS[script], "uppercase": c.uppercase}
+            "font": c.font or FONTS[script], "uppercase": c.uppercase, "emphasis_color": c.emphasis_color, "emphasis_scale": c.emphasis_scale}
 
 
 def _ass_colour(hex_rgb: str, alpha: int = 0) -> str:
@@ -151,17 +166,26 @@ def build_ass(words: list[dict], c: Captions, width: int, height: int) -> str:
         "[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"
     )
     lines = []
+    strong, big = emphasised(c), round(c.emphasis_scale * 100)
+    em = _ass_colour(c.emphasis_color)
+
+    def show(w: dict, colour: str | None = None) -> str:
+        """One word. An emphasised word is bigger and keeps its own colour whether or not it is the word being said."""
+        text = _text(w["w"], c.uppercase)
+        if word_key(w["w"]) in strong:
+            return f"{{\\fscx{big}\\fscy{big}\\c{em}}}{text}{{\\fscx100\\fscy100\\c{base}}}"
+        return f"{{\\c{colour}}}{text}{{\\c{base}}}" if colour else text
+
     for g in groups(words, c.max_words):
         if c.style == "plain":  # (a "pop" cut that is too long for animated captions falls through to highlight)
-            text = " ".join(_text(w["w"], c.uppercase) for w in g)
+            text = " ".join(show(w) for w in g)
             lines.append(f"Dialogue: 0,{_ts(g[0]['s'])},{_ts(g[-1]['e'])},cap,,0,0,0,,{text}")
             continue
         for k, cur in enumerate(g):
             end = g[k + 1]["s"] if k + 1 < len(g) else cur["e"]
             if end <= cur["s"]:
                 continue
-            parts = [f"{{\\c{hi}}}{_text(w['w'], c.uppercase)}{{\\c{base}}}" if j == k else _text(w["w"], c.uppercase)
-                     for j, w in enumerate(g)]
+            parts = [show(w, hi if j == k else None) for j, w in enumerate(g)]
             lines.append(f"Dialogue: 0,{_ts(cur['s'])},{_ts(end)},cap,,0,0,0,,{' '.join(parts)}")
     return head + "\n".join(lines) + "\n"
 

@@ -212,6 +212,10 @@ def transcribe(job: str, only: Optional[list[Path]] = typer.Argument(None, help=
                force: bool = False) -> None:
     """Speech to word-timed text. Files already transcribed are skipped."""
     j = Job.resolve(job)
+    if language and j.config.get("language") != language:
+        # every later step (pack, captions, autocut) reads the job's language; a language given only here left them looking for another transcript
+        j.update_config(language=language)
+        typer.echo(f"The job's language is now '{language}' (saved in job.yaml).")
     done = cached = 0
     for row in _rows(j, only):
         if not row.info.has_audio:
@@ -219,7 +223,8 @@ def transcribe(job: str, only: Optional[list[Path]] = typer.Argument(None, help=
         t, hit = transcribe_mod.transcribe(j, row, language, force)
         cached += hit
         done += not hit
-        typer.echo(f"{'cached' if hit else 'done  '} {row.path.name}: {len(t['words'])} words ({t['language']})")
+        doubt = f"  CHECK: {t['weak_stretches']} stretch(es) may be wrong" if t.get("weak_stretches") else ""
+        typer.echo(f"{'cached' if hit else 'done  '} {row.path.name}: {len(t['words'])} words ({t['language']}){doubt}")
     typer.echo(json.dumps({"transcribed": done, "cached": cached}))
 
 

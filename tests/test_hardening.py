@@ -207,3 +207,75 @@ def test_cameras_and_luts_from_the_ui(job, footage, tmp_path):
     assert stats["proxies_made"] == got["proxies_to_remake"] and ingest.get_proxy(fresh, row)
     assert api.save_cameras(ref, got["cameras"])["proxies_to_remake"] == 0  # saving the same again changes nothing
     assert api.job(ref)["camera_setup"]["Drone"]["lut"] is None
+
+
+def test_gujarati_script_and_emphasised_words():
+    from engine import captions
+    from engine.edl import Captions
+    from engine.transcribe import to_gujarati
+
+    assert to_gujarati("चटरपटर स्पेशल ऑफर। hello 50%") == "ચટરપટર સ્પેશલ ઑફર। hello 50%"  # letters change script; danda, Latin and numbers stay
+    assert captions.word_key("ચટરપટર,") == captions.word_key("चटरपटर") and captions.word_key(" Offer! ") == "offer"
+
+    words = [{"w": "आज", "s": 0, "e": 0.4, "seg": 0}, {"w": "ऑफर,", "s": 0.4, "e": 0.9, "seg": 0}]
+    c = Captions(enabled=True, emphasis=["ઑફર"], emphasis_color="#00FF00")  # typed in Gujarati, spoken word saved in Devanagari
+    ass = captions.build_ass(words, c, 1080, 1920)
+    assert ass.count("\\fscx135\\fscy135\\c&H0000FF00}ऑफर,") == 2  # bigger and green in both lines, whether or not it is the word being said
+    assert "\\fscx135" not in captions.build_ass(words, Captions(enabled=True), 1080, 1920)
+    plain = captions.build_ass(words, c.model_copy(update={"style": "plain"}), 1080, 1920)
+    assert plain.count("Dialogue:") == 1 and "\\fscx135" in plain
+    data = captions.pop_data(words, c)
+    assert [w.get("em", False) for w in data["groups"][0]] == [False, True] and data["emphasis_color"] == "#00FF00"
+
+
+def test_transcriber_retries_empty_stretches_and_drops_words_at_one_instant(tmp_path, monkeypatch):
+    import wave
+
+    from engine import transcribe
+
+    wav = tmp_path / "a.wav"
+    with wave.open(str(wav), "wb") as f:
+        f.setnchannels(1)
+        f.setsampwidth(2)
+        f.setframerate(16000)
+        f.writeframes(b"\0\0" * 16000 * 20)
+    (tmp_path / "model.bin").write_text("x")
+    monkeypatch.setattr(transcribe, "MODEL", tmp_path / "model.bin")  # any file that exists
+    monkeypatch.setattr(transcribe, "speech_regions", lambda _wav, _d: [(1.0, 9.0), (12.0, 16.0)])
+    calls: list[list[str]] = []
+
+    def item(text: str, a: float, b: float) -> dict:
+        return {"text": text, "offsets": {"from": int(a * 1000), "to": int(b * 1000)}}
+
+    def fake_whisper(args, **_):
+        files = [Path(a) for a in args if str(a).endswith(".wav")]
+        calls.append([f.name for f in files])
+        for f in files:
+            if f.name == "chunk_00000.wav":  # the first try of the long stretch: one made-up word for eight seconds of speech
+                items = [item("Scient.com", 0.1, 0.5)]
+            elif f.name.startswith("chunk_00000_r"):
+                items = [item(f"w{k}", k * 0.5, k * 0.5 + 0.4) for k in range(12)]
+            else:  # the second stretch: fine, but it ends by writing the next sentence at its last instant, and one word after its end
+                items = [item("one", 0.2, 0.6), item("two", 0.7, 1.1), item("three", 1.2, 1.6), item("four", 1.7, 2.0), item("five", 2.1, 2.5),
+                         item("next", 3.98, 3.98), item("sentence", 3.98, 3.98), item("here", 3.98, 3.98), item("late", 4.3, 4.6)]
+            Path(str(f) + ".json").write_text(json.dumps({"result": {"language": "gu"}, "transcription": items}))
+
+    from pathlib import Path
+
+    monkeypatch.setattr(transcribe, "run", fake_whisper)
+    notes: list[str] = []
+    got = transcribe.run_whisper(wav, "gu", log=notes.append)
+    words = [w["w"] for w in got["words"]]
+    assert words == [f"w{k}" for k in range(12)] + ["one", "two", "three", "four", "five"] and got["weak_stretches"] == 0
+    assert calls == [["chunk_00000.wav", "chunk_00001.wav"], ["chunk_00000_r0.wav"]]  # only the failed stretch is tried again, once is enough
+    assert got["words"][0]["s"] == 0.8 and "tried again; all fine now" in notes[0]  # the retry began 0.2s earlier and its times follow
+
+
+def test_transcribe_remembers_the_language(job, footage, monkeypatch):
+    from engine import transcribe
+
+    monkeypatch.setattr(transcribe, "transcribe", lambda j, row, language=None, force=False: ({"language": language, "words": [], "weak_stretches": 1}, False))
+    r = CliRunner().invoke(app, ["transcribe", str(job.root), str(footage / "camA" / "talk.mp4"), "-l", "gu"])
+    assert "language is now 'gu'" in r.output and "CHECK: 1 stretch(es) may be wrong" in r.output
+    assert Job(job.root).config["language"] == "gu"
+    assert "language is now" not in CliRunner().invoke(app, ["transcribe", str(job.root), str(footage / "camA" / "talk.mp4"), "-l", "gu"]).output

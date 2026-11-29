@@ -12,7 +12,7 @@ from .catalog import FileRow
 from .ff import FFError, ffmpeg, run
 from .job import Job
 
-TRANSCRIPT_VERSION = 2
+TRANSCRIPT_VERSION = 3
 REGION_PAD = 0.12  # seconds kept around each spoken stretch
 REGION_JOIN = 0.30  # stretches closer than this are one
 MODEL_DIR = Path.home() / ".cache/vx/models"
@@ -55,47 +55,116 @@ def _parse(json_path: Path, offset: float, limit: float) -> tuple[list[dict], st
         if words and not any(ch.isalnum() for ch in text):
             words[-1]["w"] += text  # punctuation joins the previous word
             continue
+        if offset + item["offsets"]["from"] / 1000 >= limit - 0.01:
+            continue  # timed after the stretch has ended: Whisper carrying on the sentence by itself, not something that was said
         start = min(offset + item["offsets"]["from"] / 1000, limit - 0.04)
         end = min(offset + item["offsets"]["to"] / 1000, limit)
         words.append({"w": text, "s": round(start, 3), "e": round(max(end, start + 0.04), 3)})
-    return words, (data.get("result") or {}).get("language", "")
+    # Three or more words stamped at one instant were not spoken there. On real footage Whisper ended a stretch by
+    # writing the start of the next sentence, all at the stretch's last moment; the next stretch then has those words properly.
+    kept: list[dict] = []
+    k = 0
+    while k < len(words):
+        run_end = k
+        while run_end + 1 < len(words) and words[run_end + 1]["s"] == words[k]["s"]:
+            run_end += 1
+        if run_end - k + 1 < 3:
+            kept += words[k:run_end + 1]
+        k = run_end + 1
+    return kept, (data.get("result") or {}).get("language", "")
 
 
-def run_whisper(wav: Path, language: str, prompt: str | None = None) -> dict:
+MIN_WORDS_PER_SECOND = 0.6  # people say 2 to 4 words a second; far fewer over a stretch the voice model called speech means Whisper failed
+RETRY_SHIFTS = (-0.2, 0.15, -0.45)  # seconds to move a stretch's start when trying it again
+
+
+def _cut(wav: Path, start: float, end: float, out: Path) -> None:
+    with wave.open(str(wav), "rb") as src:
+        rate = src.getframerate()
+        src.setpos(max(0, int(start * rate)))
+        with wave.open(str(out), "wb") as dst:
+            dst.setparams(src.getparams())
+            dst.writeframes(src.readframes(int((end - start) * rate)))
+
+
+def run_whisper(wav: Path, language: str, prompt: str | None = None, log=None) -> dict:
     """Transcribe each spoken stretch on its own.
 
     One pass over a whole file lets Whisper skip repeated takes and drift across
     silences; per-stretch passes keep every word inside the stretch it was said in.
+
+    A stretch that comes back with almost no words is tried again from a slightly different
+    start: on real, noisy footage Whisper answered a 9-second Gujarati sentence with one made-up
+    word, and gave the whole sentence when the stretch began 20 ms earlier or later.
     """
     if not MODEL.exists():
         raise FFError(f"Whisper model missing: {MODEL}. Run `vx doctor`.")
     with wave.open(str(wav), "rb") as src:
-        rate, total = src.getframerate(), src.getnframes()
-        regions = speech_regions(wav, total / rate)
-        chunks: list[tuple[Path, float, float]] = []
-        for n, (s, e) in enumerate(regions):
-            path = wav.with_name(f"chunk_{n:05d}.wav")
-            src.setpos(int(s * rate))
-            with wave.open(str(path), "wb") as dst:
-                dst.setparams(src.getparams())
-                dst.writeframes(src.readframes(int((e - s) * rate)))
-            chunks.append((path, s, e))
-    if not chunks:
+        duration = src.getnframes() / src.getframerate()
+    regions = speech_regions(wav, duration)
+    if not regions:
         return {"language": language, "words": []}
     args = ["whisper-cli", "-m", MODEL, "-l", language, "-oj", "-ml", "1", "-sow", "-np", "-sns"]
     if prompt:
         args += ["--prompt", prompt]
-    run(args + [c[0] for c in chunks])
+
+    def attempt(items: list[tuple[int, float, float]], tag: str) -> dict[int, tuple[list[dict], str]]:
+        paths = []
+        for n, s, e in items:
+            path = wav.with_name(f"chunk_{n:05d}{tag}.wav")
+            _cut(wav, s, e, path)
+            paths.append(path)
+        run(args + paths)
+        out = {}
+        for (n, s, e), path in zip(items, paths):
+            result = Path(str(path) + ".json")
+            out[n] = _parse(result, s, e) if result.exists() else ([], "")
+        return out
+
+    found = attempt([(n, s, e) for n, (s, e) in enumerate(regions)], "")
+    weak = lambda n: regions[n][1] - regions[n][0] >= 2.0 and len(found[n][0]) < (regions[n][1] - regions[n][0]) * MIN_WORDS_PER_SECOND  # noqa: E731
+    retried = 0
+    for k, shift in enumerate(RETRY_SHIFTS):
+        again = [(n, max(0.0, regions[n][0] + shift), regions[n][1]) for n in range(len(regions)) if weak(n)]
+        if not again:
+            break
+        retried = max(retried, len(again))
+        for n, got in attempt(again, f"_r{k}").items():
+            if len(got[0]) > len(found[n][0]):
+                found[n] = got
+    still = sum(weak(n) for n in range(len(regions)))
+    if log and retried:
+        log(f"{retried} spoken stretch(es) came back nearly empty and were tried again" + (f"; {still} still look wrong: check those captions" if still else "; all fine now"))
     words: list[dict] = []
     detected = language
-    for path, s, e in chunks:
-        out = Path(str(path) + ".json")
-        if not out.exists():
-            continue
-        got, lang = _parse(out, s, e)
+    for n in range(len(regions)):
+        got, lang = found[n]
         words += got
         detected = lang or detected
-    return {"language": detected, "words": words}
+    words.sort(key=lambda w: w["s"])
+    return {"language": detected, "words": words, "weak_stretches": still}
+
+
+_GUJARATI_OFFSET = 0x0A80 - 0x0900  # the two scripts' letters sit in the same order in Unicode
+
+
+def to_gujarati(text: str) -> str:
+    """Rewrite Devanagari letters as the matching Gujarati letters; everything else is left alone.
+
+    Whisper recognises Gujarati speech but often writes it in Devanagari (Hindi's script). Found on real
+    footage in the first version of this project. Punctuation (danda) and letters Gujarati does not have stay as they are.
+    """
+    import unicodedata
+
+    out = []
+    for ch in text:
+        code = ord(ch)
+        if 0x0900 <= code <= 0x097F and code not in (0x0964, 0x0965):
+            target = chr(code + _GUJARATI_OFFSET)
+            out.append(target if unicodedata.name(target, "") else ch)
+        else:
+            out.append(ch)
+    return "".join(out)
 
 
 def get_transcript(job: Job, row: FileRow, language: str | None = None) -> dict | None:
@@ -110,8 +179,11 @@ def get_transcript(job: Job, row: FileRow, language: str | None = None) -> dict 
         fixed = fixes.get(str(i))
         if fixed == "":
             continue  # word deleted by the proofreader
-        words.append({"i": i, "w": fixed if fixed is not None else w["w"], "s": w["s"], "e": w["e"]})
-    return {"language": data["language"], "words": words}
+        text = fixed if fixed is not None else w["w"]
+        if data["language"] == "gu" and fixed is None:  # the saved transcript keeps what the model wrote; a hand correction is kept as typed
+            text = to_gujarati(text)
+        words.append({"i": i, "w": text, "s": w["s"], "e": w["e"]})
+    return {"language": data["language"], "words": words, "weak_stretches": data.get("weak_stretches", 0)}
 
 
 def transcribe(job: Job, row: FileRow, language: str | None = None, force: bool = False) -> tuple[dict, bool]:
@@ -124,7 +196,7 @@ def transcribe(job: Job, row: FileRow, language: str | None = None, force: bool 
         with tempfile.TemporaryDirectory() as tmp:
             wav = Path(tmp) / "audio.wav"
             ffmpeg("-i", row.path, "-vn", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", wav)
-            return run_whisper(wav, language, job.config.get("prompt"))
+            return run_whisper(wav, language, job.config.get("prompt"), log=lambda line: print(f"       {row.path.name}: {line}"))
 
     _, cached = job.catalog.cached(row.fp, _step(language), TRANSCRIPT_VERSION, compute, force)
     return get_transcript(job, row, language), cached  # type: ignore[return-value]

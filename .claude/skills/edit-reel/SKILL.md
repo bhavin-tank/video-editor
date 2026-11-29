@@ -86,6 +86,11 @@ Report the final MP4 and the Premiere timeline files. Append a dated line to `<j
 
 If the brief names a saved style (`uv run vx style show "<name>"`), use its size and frame rate, copy its `captions` block into the EDL's `captions`, and follow its `structure` for the order and length of sections. After rendering, run `uv run vx style match <draft.mp4> "<name>"` and mention any line marked OFF. To learn a new style from a reference video, use the `learn-style` skill.
 
+## Words that stand out, and shaky clips
+
+- **Emphasised words:** `"captions": {"emphasis": ["ઓફર", "50%", "SS Food Hunt"]}` makes those words bigger and coloured in every caption they appear in. After the cut is agreed, propose candidates from the transcript (the brand or place name, prices and numbers, the offer, one superlative) and **ask the user to confirm the list**; which words carry the message is their call. Type each as it appears in the transcript. Three to six words for a 30-second reel; more and nothing stands out.
+- **Stabilising:** `"stabilize": true` on a clip steadies hand-held footage. Use it where `vx shots` gives a low `steady` value or the user says a clip is shaky, not on every clip: it costs an extra pass and zooms the picture in a little, and it cannot tell a moving subject from a moving camera.
+
 ## Animated captions (optional)
 
 `"captions": {"enabled": true, "style": "pop"}` makes each word pop in as it is spoken, in the same position, colours and size as the normal captions. Use it when the brief or the learned style asks for animated captions, on videos up to 2 minutes. It is drawn once per wording and timing (about a second of drawing per second of video), so proofread the words first; every word fix draws it again. `"highlight"` (the default) and `"plain"` are instant.

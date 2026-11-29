@@ -92,8 +92,13 @@ def ramp_expression(seg: Segment) -> str:
     return f"({expr})/TB"
 
 
-def video_filters(seg: Segment, colour: list[str], t: Target, duration: float) -> str:
+STAB_PREP = ["format=yuv420p"]  # plain 8-bit before the stabiliser: on 10-bit HDR phone footage it crashed FFmpeg when a colour filter followed it
+
+
+def video_filters(seg: Segment, colour: list[str], t: Target, duration: float, motion: Path | None = None) -> str:
     f = list(colour)
+    if motion:  # on the original frames, before any change of speed, size or framing
+        f += STAB_PREP + [f"vidstabtransform=input='{esc(motion)}':smoothing=15:optzoom=1:interpol=bicubic"]
     if seg.ramp:
         f.append(f"setpts='{ramp_expression(seg)}'")
     elif abs(seg.speed - 1.0) > 1e-6:
@@ -137,12 +142,26 @@ class Renderer:
                 return proxy, [], row.info.has_audio, row.kind, row.fp
         return row.path, colour_filters(row.info, self.job.camera_for(row)), row.info.has_audio, row.kind, row.fp
 
+    def _motion(self, seg: Segment, src: Path, colour: list[str], fp: str) -> Path:
+        """Measure the camera shake of this stretch once; the stabiliser reads the result when the clip is drawn."""
+        key = hashlib.sha1(json.dumps([RENDER_VERSION, "motion", fp, str(src), seg.in_, seg.out, colour]).encode()).hexdigest()[:20]
+        out = self.job.path("cache", "segments", f"{key}.trf")
+        if out.exists() and out.stat().st_size > 0:
+            return out
+        self.log(f"measure shake {seg.id}")
+        tmp = out.with_suffix(".part.trf")
+        vf = ",".join(list(colour) + STAB_PREP + [f"vidstabdetect=shakiness=6:accuracy=15:result='{esc(tmp)}'"])
+        ffmpeg("-ss", f"{seg.in_:.4f}", "-t", f"{seg.out - seg.in_:.4f}", "-i", str(src), "-vf", vf, "-an", "-f", "null", "-")
+        tmp.replace(out)
+        return out
+
     def segment(self, seg: Segment, video_only: bool = False) -> Path:
         t = self.target
         src, colour, has_audio, kind, fp = self._input(seg)
         frames = self.edl.frames(seg)
         duration = frames / t.fps
-        vf = video_filters(seg, colour, t, duration)
+        motion = self._motion(seg, src, colour, fp) if seg.stabilize and kind == "video" else None
+        vf = video_filters(seg, colour, t, duration, motion)
         silent = video_only or seg.mute or bool(seg.ramp) or not has_audio or kind != "video"  # a ramped clip plays without its sound
         af = "" if silent else audio_filters(seg, duration)
         key = hashlib.sha1(json.dumps(

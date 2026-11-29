@@ -13,6 +13,8 @@
     {"id": "size", "label": "Text height as a share of the picture height", "default": 0.042},
     {"id": "position", "label": "Baseline, 0 top to 1 bottom", "default": 0.74},
     {"id": "font", "label": "Font", "default": ""},
-    {"id": "uppercase", "label": "Capitals", "options": [false, true], "default": false}
+    {"id": "uppercase", "label": "Capitals", "options": [false, true], "default": false},
+    {"id": "emphasis_color", "label": "Colour of words marked to stand out", "default": "#FF3300"},
+    {"id": "emphasis_scale", "label": "Size of those words, 1 = normal", "default": 1.35}
   ]
 }

@@ -30,6 +30,7 @@
         s.className = "word";
         s.style.webkitTextStroke = Math.max(2, px / 7) + "px " + d.outline;
         s.textContent = (d.uppercase ? String(w.w).toUpperCase() : w.w) + (i < group.length - 1 ? " " : "");
+        if (w.em) s.style.fontSize = px * Number(d.emphasis_scale || 1.35) + "px"; // a word marked to stand out: bigger, in its own colour
         line.appendChild(s);
         return s;
       });
@@ -41,8 +42,9 @@
       tl.to(line, { opacity: 1, duration: 0.001 }, start - 0.001).to(line, { opacity: 0, duration: 0.001 }, Math.max(end, start + 0.05));
       group.forEach(function (w, i) {
         var until = i < group.length - 1 ? group[i + 1].s : end;
-        tl.fromTo(spans[i], { opacity: 0, scale: 0.6, y: px * 0.25, color: d.highlight }, { opacity: 1, scale: 1, y: 0, color: d.highlight, duration: 0.16, ease: "back.out(2.6)" }, at(w.s))
-          .to(spans[i], { color: d.color, duration: 0.02 }, Math.max(until, at(w.s) + 0.05));
+        var said = w.em ? d.emphasis_color : d.highlight, after = w.em ? d.emphasis_color : d.color;
+        tl.fromTo(spans[i], { opacity: 0, scale: 0.6, y: px * 0.25, color: said }, { opacity: 1, scale: 1, y: 0, color: said, duration: 0.16, ease: "back.out(2.6)" }, at(w.s))
+          .to(spans[i], { color: after, duration: 0.02 }, Math.max(until, at(w.s) + 0.05));
       });
     });
   });

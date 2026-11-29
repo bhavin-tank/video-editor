@@ -61,6 +61,7 @@ class Segment(Strict):
     fade_in: float = Field(0, ge=0)
     fade_out: float = Field(0, ge=0)
     dissolve: float = Field(0, ge=0, le=5)  # seconds of cross-dissolve from the clip before, centred on the cut; adds no length
+    stabilize: bool = False  # steady a hand-held clip (it is measured first, then smoothed; the picture is zoomed in slightly)
     # A speed ramp: [[position, speed], ...] with position 0 (the clip's in) to 1 (its out). Speed changes smoothly
     # between points, e.g. [[0, 1], [0.4, 0.3], [0.6, 0.3], [1, 1]] slows into the middle and back. The clip plays without its sound.
     ramp: list[tuple[float, float]] | None = None
@@ -143,6 +144,10 @@ class Captions(Strict):
     highlight: str = Field("#FFD400", pattern=r"^#[0-9A-Fa-f]{6}$")
     outline: str = Field("#000000", pattern=r"^#[0-9A-Fa-f]{6}$")
     uppercase: bool = False
+    # Words to make stand out (bigger, in their own colour): names, prices, offers. Chosen with the user, never automatically.
+    emphasis: list[str] = []
+    emphasis_color: str = Field("#FF3300", pattern=r"^#[0-9A-Fa-f]{6}$")
+    emphasis_scale: float = Field(1.35, ge=1, le=2)
 
 
 class Overlay(Strict):
