@@ -1,0 +1,18 @@
+{
+  "title": "Animated captions",
+  "about": "Word-by-word captions that pop in as each word is spoken. Used by the renderer when an edit's captions.style is \"pop\"; not chosen by hand.",
+  "renderer": "hyperframes",
+  "kind": "overlay",
+  "internal": true,
+  "duration": 5,
+  "fields": [
+    {"id": "groups", "label": "Lines of words with times", "type": "data", "default": [[{"w": "Captions", "s": 0.3, "e": 0.8}, {"w": "that", "s": 0.8, "e": 1.1}, {"w": "pop", "s": 1.1, "e": 1.8}], [{"w": "शब्द", "s": 2.2, "e": 2.7}, {"w": "दर", "s": 2.7, "e": 3.0}, {"w": "शब्द", "s": 3.0, "e": 3.8}]]},
+    {"id": "color", "label": "Text colour", "default": "#FFFFFF"},
+    {"id": "highlight", "label": "Colour of the word being said", "default": "#FFD400"},
+    {"id": "outline", "label": "Outline colour", "default": "#000000"},
+    {"id": "size", "label": "Text height as a share of the picture height", "default": 0.042},
+    {"id": "position", "label": "Baseline, 0 top to 1 bottom", "default": 0.74},
+    {"id": "font", "label": "Font", "default": ""},
+    {"id": "uppercase", "label": "Capitals", "options": [false, true], "default": false}
+  ]
+}

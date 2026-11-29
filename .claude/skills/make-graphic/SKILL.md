@@ -64,5 +64,5 @@ Then `uv run vx validate <job> <edl>` and `uv run vx render <job> <edl>`. The fi
 
 ## Limits to tell the user about
 
-- Overlays are burned into the MP4. They are not in the Premiere timeline; the transparent `.mov` files are in `<job>/cache/overlays/` if the editor wants to place them by hand.
+- Overlays are burned into the MP4. `vx export` also puts each one on a graphics track of the Premiere timeline, as a transparent `.mov` copied to `<job>/renders/graphics/`. Those files must travel with the timeline.
 - A new look needs a new template (a folder in `templates/` with `template.json` and `index.html`; copy the closest one. A template drawn by Remotion, like `stat-counter`, has its picture in `overlays/remotion/src/` instead: see the README there). Change an existing template only if the user wants the change for every client.

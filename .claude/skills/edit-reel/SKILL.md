@@ -86,6 +86,10 @@ Report the final MP4 and the Premiere timeline files. Append a dated line to `<j
 
 If the brief names a saved style (`uv run vx style show "<name>"`), use its size and frame rate, copy its `captions` block into the EDL's `captions`, and follow its `structure` for the order and length of sections. After rendering, run `uv run vx style match <draft.mp4> "<name>"` and mention any line marked OFF. To learn a new style from a reference video, use the `learn-style` skill.
 
+## Animated captions (optional)
+
+`"captions": {"enabled": true, "style": "pop"}` makes each word pop in as it is spoken, in the same position, colours and size as the normal captions. Use it when the brief or the learned style asks for animated captions, on videos up to 2 minutes. It is drawn once per wording and timing (about a second of drawing per second of video), so proofread the words first; every word fix draws it again. `"highlight"` (the default) and `"plain"` are instant.
+
 ## If something breaks
 
 A wrong render is a bug in the EDL or the engine, not something to work around. Fix the cause, and if it was a rendering rule, add it to `LESSONS.md`.

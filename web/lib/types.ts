@@ -15,15 +15,16 @@ export type EdlInfo = { name: string; file: string; title: string; duration: num
 export type EventRow = { id: number; name: string | null; start: number; end: number; clips: number; cameras: string[] };
 export type JobDetail = {
   ref: string; root: string; brief: string; notes: string; footage: { path: string; exists: boolean }[]; language: string; events: EventRow[];
+  camera_setup: Record<string, { match: string; lut: string | null; log: string | null }>;
   progress: Progress; shots: { usable: number; unlabelled: number; clips_with_rejects: number };
   edls: EdlInfo[]; renders: Render[]; exports: { name: string; path: string; kind: string }[]; extras: { name: string; path: string; kind: string }[];
   has: { transcript_pack: boolean; footage_log: boolean };
 };
-export type Clip = { id: string; start: number; duration: number; file: string; camera: string; chapter?: string | null; note?: string | null; alternates?: string[]; in?: number; out?: number; speed?: number };
+export type Clip = { id: string; start: number; duration: number; file: string; camera: string; chapter?: string | null; note?: string | null; alternates?: string[]; in?: number; out?: number; speed?: number; dissolve?: number; ramp?: boolean; source_duration?: number | null };
 export type EdlDetail = {
   name: string; title: string; duration: number; output: { width: number; height: number; fps: number };
   captions: { enabled: boolean; style: string }; segments: Clip[]; broll: Clip[];
-  music: { file: string; role: string; start: number; duration: number; gain_db: number }[]; markers: { at: number; name: string }[]; problems: string[];
+  music: { file: string; role: string; start: number; duration: number; gain_db: number }[]; markers: { at: number; name: string }[]; problems: string[]; undo: number;
 };
 export type Task = { id: number; job: string; label: string; status: "queued" | "running" | "done" | "failed" | "stopped"; lines: string[]; queued: number; started?: number; ended?: number };
 export type Shot = {

@@ -4,6 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Activity } from "@/components/Activity";
 import { Captions } from "@/components/Captions";
+import { Picker } from "@/components/Picker";
 import { Chat } from "@/components/Chat";
 import { Shots } from "@/components/Shots";
 import { Timeline } from "@/components/Timeline";
@@ -152,6 +153,66 @@ function Files({ job }: { job: JobDetail }) {
   );
 }
 
+type Cam = { name: string; match: string; lut: string; log: string };
+
+/** Which files belong to which camera, and the LUT that turns each camera's log picture into normal colour. */
+function Cameras({ job, run, reload }: { job: JobDetail; run: Run; reload: () => void }) {
+  const saved: Cam[] = Object.entries(job.camera_setup).map(([name, c]) => ({ name, match: c.match, lut: c.lut || "", log: c.log || "" }));
+  const [rows, setRows] = useState<Cam[] | null>(null);
+  const [state, setState] = useState<{ tone: "ok" | "bad"; text: string; remake?: boolean } | null>(null);
+  const shown = rows ?? saved;
+  const set = (i: number, key: keyof Cam, v: string) => { setRows(shown.map((r, k) => (k === i ? { ...r, [key]: v } : r))); setState(null); };
+  const unnamed = job.progress.cameras.filter((c) => !shown.some((r) => r.name === c));
+
+  async function save() {
+    try {
+      const cameras = Object.fromEntries(shown.filter((r) => r.name.trim()).map((r) => [r.name.trim(), { match: r.match, lut: r.lut, log: r.log }]));
+      const got = await send<{ files: Record<string, number>; proxies_to_remake: number; unmatched: string[] }>("/api/vx", { action: "save-cameras", ref: job.ref, cameras });
+      const parts = Object.entries(got.files).map(([name, n]) => `${name || "no camera"}: ${n} file${n === 1 ? "" : "s"}`);
+      setState({
+        tone: got.unmatched.length ? "bad" : "ok", remake: got.proxies_to_remake > 0,
+        text: `Saved. ${parts.join(", ")}.` + (got.unmatched.length ? ` No file matches ${got.unmatched.join(", ")}: check the pattern.` : "")
+          + (got.proxies_to_remake ? ` ${got.proxies_to_remake} small cop${got.proxies_to_remake === 1 ? "y was" : "ies were"} made with another LUT.` : ""),
+      });
+      setRows(null);
+      reload();
+    } catch (e) {
+      setState({ tone: "bad", text: e instanceof Error ? e.message : String(e) });
+    }
+  }
+
+  return (
+    <section className="card p-5">
+      <h2 className="h2 mb-1">Cameras and LUTs</h2>
+      <p className="mb-3 text-xs text-dim">Only needed for cameras that record a flat log picture, or to name cameras for a multi-camera edit. Files in a sub-folder are already named after that folder.</p>
+      {shown.length > 0 && (
+        <div className="space-y-2">
+          {shown.map((r, i) => (
+            <div key={i} className="grid grid-cols-[8rem_9rem_1fr_auto_auto] items-center gap-2">
+              <input className="field" placeholder="Name (A7S3)" value={r.name} onChange={(e) => set(i, "name", e.target.value)} aria-label="Camera name" />
+              <input className="field font-mono text-xs" placeholder="A7S3/*" value={r.match} onChange={(e) => set(i, "match", e.target.value)} aria-label="Which files" title="A pattern on the file's path inside the footage folder: A7S3/* for a folder, *_DJI_* for part of a name" />
+              <input className="field font-mono text-xs" placeholder="LUT (.cube), optional" value={r.lut} onChange={(e) => set(i, "lut", e.target.value)} aria-label="LUT file" />
+              <Picker kind="lut" onPick={(p) => set(i, "lut", p)} />
+              <button type="button" className="text-xs text-dim hover:text-bad" onClick={() => { setRows(shown.filter((_, k) => k !== i)); setState(null); }}>Remove</button>
+            </div>
+          ))}
+        </div>
+      )}
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <button className="btn" onClick={() => setRows([...shown, { name: "", match: "", lut: "", log: "" }])}>Add camera</button>
+        {unnamed.map((c) => <button key={c} className="btn" onClick={() => setRows([...shown, { name: c, match: `${c}/*`, lut: "", log: "" }])}>Add “{c}”</button>)}
+        {rows && <button className="btn btn-primary" onClick={save}>Save cameras</button>}
+        {rows && <button className="btn" onClick={() => { setRows(null); setState(null); }}>Undo changes</button>}
+      </div>
+      {state && (
+        <p className={`mt-3 text-[13px] ${state.tone === "ok" ? "text-good" : "text-bad"}`}>
+          {state.text} {state.remake && <button className="underline" onClick={() => run("ingest")}>Read footage again</button>}
+        </p>
+      )}
+    </section>
+  );
+}
+
 // ------------------------------------------------------------ edit
 
 function Report({ render }: { render: Render }) {
@@ -169,13 +230,75 @@ function Report({ render }: { render: Render }) {
   );
 }
 
+/** Change the clip picked on the timeline: trim its ends, move it, set a dissolve, remove it. Every step is saved and can be undone. */
+function ClipEditor({ job, name, edl, id, onClose, onChanged }: { job: string; name: string; edl: EdlDetail; id: string; onClose: () => void; onChanged: () => void }) {
+  const [state, setState] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const index = edl.segments.findIndex((s) => s.id === id);
+  const clip = edl.segments[index];
+
+  async function change(op: Record<string, unknown>) {
+    setBusy(true);
+    try {
+      const got = await send<{ duration: number; change?: number; notes?: string[] }>("/api/vx", { action: "edit-edl", ref: job, name, op });
+      const moved = got.change ? `The edit is now ${clock(got.duration)} (${got.change > 0 ? "+" : ""}${got.change.toFixed(2)}s). ` : "";
+      setState({ tone: "ok", text: (op.do === "undo" ? "Undone. " : "Saved. ") + moved + (got.notes || []).join(". ") });
+      onChanged();
+    } catch (e) {
+      setState({ tone: "bad", text: e instanceof Error ? e.message : String(e) });
+    } finally {
+      setBusy(false);
+    }
+  }
+  const undo = (
+    <button className="btn" disabled={busy || !edl.undo} onClick={() => change({ do: "undo" })} title="Put the edit back as it was before the last change made here">
+      Undo{edl.undo ? ` (${edl.undo})` : ""}
+    </button>
+  );
+  if (!clip) return <div className="card flex items-center justify-between gap-3 p-4 text-[13px] text-dim"><span>{state?.text || "Click a clip on the timeline to trim, move or remove it."}</span>{undo}</div>;
+
+  const nudges = [-1, -0.1, 0.1, 1];
+  const edge = (which: "in" | "out") => (
+    <div className="flex items-center gap-1.5">
+      <span className="w-24 text-xs text-dim">{which === "in" ? "Starts at" : "Ends at"} {(clip[which] ?? 0).toFixed(2)}s</span>
+      {nudges.map((n) => (
+        <button key={n} className="btn px-2" disabled={busy} title={`${which === "in" ? "Start" : "End"} ${Math.abs(n)}s ${n < 0 ? "earlier" : "later"} in the source file`}
+          onClick={() => change({ do: "trim", id, [which]: Math.max(0, (clip[which] ?? 0) + n) })}>{n > 0 ? "+" : "−"}{Math.abs(n)}s</button>
+      ))}
+    </div>
+  );
+  return (
+    <div className="card space-y-3 p-4 text-[13px]">
+      <div className="flex items-center justify-between gap-3">
+        <p className="min-w-0 truncate"><span className="font-medium">{clip.id}</span> <span className="text-dim">· {clip.file} · {clip.duration.toFixed(2)}s on the timeline{clip.source_duration ? ` · source is ${clock(clip.source_duration)} long` : ""}</span></p>
+        <button className="shrink-0 text-xs text-dim hover:text-text" onClick={onClose}>Close</button>
+      </div>
+      <div className="flex flex-wrap gap-x-8 gap-y-2">{edge("in")}{edge("out")}</div>
+      <div className="flex flex-wrap items-center gap-2">
+        <button className="btn" disabled={busy || index === 0} onClick={() => change({ do: "move", id, by: -1 })}>← Earlier</button>
+        <button className="btn" disabled={busy || index === edl.segments.length - 1} onClick={() => change({ do: "move", id, by: 1 })}>Later →</button>
+        <label className="ml-2 flex items-center gap-2 text-xs text-dim">Dissolve in
+          <select className="field w-auto" disabled={busy || index === 0} value={String(clip.dissolve || 0)} onChange={(e) => change({ do: "set", id, dissolve: Number(e.target.value) })}>
+            {[0, 0.3, 0.5, 0.8, 1, 1.5, 2].filter((d, i, all) => all.indexOf(d) === i).concat(clip.dissolve && ![0, 0.3, 0.5, 0.8, 1, 1.5, 2].includes(clip.dissolve) ? [clip.dissolve] : []).map((d) => <option key={d} value={d}>{d ? `${d}s` : "none (hard cut)"}</option>)}
+          </select>
+        </label>
+        <button className="btn ml-auto hover:border-bad hover:text-bad" disabled={busy || edl.segments.length === 1} onClick={() => confirm(`Remove ${clip.id} from the edit? Later clips move earlier.`) && change({ do: "remove", id })}>Remove clip</button>
+        {undo}
+      </div>
+      {state && <p className={state.tone === "ok" ? "text-good" : "text-bad"}>{state.text}</p>}
+      <p className="text-xs text-dim">Times are in the source file. A trim never cuts inside a spoken word; it moves to the word&apos;s edge. Render a draft to see the change.</p>
+    </div>
+  );
+}
+
 const shapeOf = ([w, h]: [number, number]) => ({ "0.56": "9:16", "0.80": "4:5", "1.00": "1:1", "1.78": "16:9" })[(w / h).toFixed(2)] || "";
 
 function Edit({ job, tasks, run, reload }: { job: JobDetail; tasks: Task[]; run: Run; reload: () => void }) {
   const [chosen, setChosen] = useState("");
   const edlName = job.edls.some((e) => e.name === chosen) ? chosen : job.edls[0]?.name || "";
   const info = job.edls.find((e) => e.name === edlName);
-  const { data: edl, error } = useApi<EdlDetail>(edlName ? vx("edl", { ref: job.ref, name: edlName }) + `&v=${info?.modified}` : null);
+  const { data: edl, error, reload: reloadEdl } = useApi<EdlDetail>(edlName ? vx("edl", { ref: job.ref, name: edlName }) + `&v=${info?.modified}` : null);
+  const [clipId, setClipId] = useState("");
   const stem = (info?.title || "").replace(/[^\w.-]+/g, "_").replace(/^_+|_+$/g, "") || "edit"; // how the engine names render files
   const renders = job.renders.filter((r) => r.edl === stem);
   const [picked, setPicked] = useState("");
@@ -251,7 +374,8 @@ function Edit({ job, tasks, run, reload }: { job: JobDetail; tasks: Task[]; run:
                 </div>
               )}
             </div>
-            {edl && <div className="card p-4"><Timeline edl={edl} time={time} onSeek={seek} /></div>}
+            {edl && <div className="card p-4"><Timeline edl={edl} time={time} onSeek={seek} selected={clipId} onSelect={setClipId} /></div>}
+            {edl && <ClipEditor job={job.ref} name={edlName} edl={edl} id={clipId} onClose={() => setClipId("")} onChanged={() => { reloadEdl(); reload(); }} />}
             {render?.cut_sheet && (
               <details className="card p-4">
                 <summary className="h2 cursor-pointer">Cut sheet: the frame before and after each cut</summary>
@@ -427,7 +551,7 @@ function Job() {
       {problem && <p className="card mb-4 p-3 text-bad">{problem}</p>}
       {tab === "Brief & footage" && (
         <div className="grid gap-4 xl:grid-cols-2">
-          <div className="space-y-4"><Brief key={job.ref} job={job} /><Files job={job} /></div>
+          <div className="space-y-4"><Brief key={job.ref} job={job} /><Files job={job} /><Cameras key={`cam-${job.ref}`} job={job} run={run} reload={reload} /></div>
           <div className="space-y-4">
             <Prepare job={job} tasks={tasks} run={run} />
             <Events job={job} run={run} reload={reload} />

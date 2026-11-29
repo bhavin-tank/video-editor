@@ -30,6 +30,8 @@ Run with `uv run vx <command>`.
 | `log <job>` | Measures every clip once (sharpness, shake, exposure, loud moments, faces); writes `edl/footage_log.md` |
 | `shots <job> [--json]` | The footage log: usable shots with scores and labels |
 | `sheets <job>` | Contact sheets of shots still unlabelled |
+| `rituals <job> [edl] [--list gujarati]` | Wedding checklist: expected moments found in the labelled footage, and in a cut. Lists are `rituals/*.yaml` |
+| `search "words" [--client X]` | Finds footage in every job by shot label, spoken words or file name |
 | `label <job> <file.json>` | Saves shot labels permanently |
 | `beats <job> <song>` | Tempo, beats and energy curve; cached |
 | `beatcut <job> <picks.json>` | EDL that cuts picked shots on the beat |
@@ -52,7 +54,7 @@ Run with `uv run vx <command>`.
 | `render <job> [edl] [--final]` | Draft from proxies by default; final from originals. Verifies after. Refuses when the drive is nearly full |
 | `batch <job> [edls...] [--all] [--final] [--export]` | Renders several EDLs one after another; a failure does not stop the rest; skips renders that are up to date |
 | `verify <job> <video> [edl]` | Duration, loudness, black frames, cut sheet |
-| `export <job> [edl]` | Premiere timeline |
+| `export <job> [edl]` | Premiere timeline, with dissolves and a graphics track (transparent files in `renders/graphics/`) |
 | `cost <job> [--cap N] [--default]` | What the AI editor has spent on the job in the UI, and its cap in US dollars |
 | `ui` | Starts the web UI at http://localhost:3210 |
 | `api <name> [json]` | One JSON answer for the UI (jobs, job, files, edl, words, shots, styles, settings, presets, usage). A few calls save small settings (brief, preset, cap, usage record) |
@@ -68,6 +70,8 @@ Tests: `uv run pytest` (generates synthetic footage; needs ffmpeg).
 The UI holds no state of its own: it reads through `vx api`, runs the same `vx` commands, and shows files from the job folder.
 
 - `engine/api.py`: every JSON view. Add a view there, not in TypeScript.
+- `engine/edit.py`: hand changes to a cut from the timeline (trim, move, remove, dissolve), each checked before saving, with the earlier cut kept in `edl/history/<name>/` for undo. Later b-roll, graphics, markers and music move with a trim or removal. A trim never lands inside a spoken word.
+- Cameras and LUTs are edited on the job page (`api.save_cameras` writes `cameras.yaml` and names every file's camera again). A proxy remembers the LUT it was made with; after a LUT change `vx ingest` remakes only those proxies.
 - `web/lib/vx.ts`: the engine bridge, the list of commands the UI may start (`COMMANDS`), and the queue that runs one at a time. The queue is saved in `.vx/queue.json` on every change of state; after a restart, waiting commands carry on and a command that was cut off runs again. A batch is checked whole before any of it is queued. The Mac is kept awake (`caffeinate`) while a command runs.
 - `web/lib/claude.ts`: runs `claude -p` for a job with a fixed tool allowlist, resumes the job's session, writes `ui/chat.jsonl`. Before each turn it reads the job's spend (`engine/usage.py`, `ui/usage.jsonl`), refuses when the cap is reached, and passes what is left as `--max-budget-usd`. The cap is `cost_cap_usd` in `vx.toml` (default 10) or in the job's `job.yaml`; 0 means none. Sessions run in a terminal are not counted.
 - `web/lib/files.ts`, `web/lib/guard.ts`: files are served only from the media root, the styles folder and the job's footage folders; requests from other sites or host names are refused. Keep both checks on every route.
@@ -76,7 +80,7 @@ The UI holds no state of its own: it reads through `vx api`, runs the same `vx` 
 
 ## EDL
 
-Schema in [engine/edl.py](engine/edl.py). Times are seconds; `in` / `out` are source positions, `at` is a timeline position. Segments play in list order. B-roll is video-only and never adds length. Unknown fields are rejected. `captions.translation: "en"` shows the saved translation of each spoken line instead of the spoken words; translations are stored per source file like transcripts.
+Schema in [engine/edl.py](engine/edl.py). Times are seconds; `in` / `out` are source positions, `at` is a timeline position. Segments play in list order. B-roll is video-only and never adds length. `dissolve: 0.5` on a segment is a cross-dissolve from the clip before it, centred on the cut; it adds no length and sound still cuts. `ramp: [[0, 1], [0.5, 0.3], [1, 1]]` on a segment is a speed ramp (position 0 to 1 along the clip, speed at each point, smooth between); the clip plays without its sound and its length is worked out exactly (`Segment.duration`). `captions.style: "pop"` draws animated word-by-word captions with HyperFrames (template `caption-words`), for cuts up to 120 seconds; longer cuts fall back to `highlight`. Unknown fields are rejected. `captions.translation: "en"` shows the saved translation of each spoken line instead of the spoken words; translations are stored per source file like transcripts.
 
 ## Graphics (`templates/`, `presets/`, `overlays/`)
 
@@ -108,9 +112,9 @@ All nine phases are built: engine core; transcription and captions; footage log 
 
 Everything is tested on synthetic material only (generated clips, system-voice speech, a click track, a noise "recorder", a generated reference reel). Not yet tested on: real camera footage, real room sound across microphones, real faces, real LUTs, real music, real reference reels, Gujarati speech, Premiere Pro import. Thresholds in `engine/shots.py`, `engine/sync.py` and `engine/style.py` are general defaults.
 
-Deferred from the plan: HyperFrames animated captions (titles and templates are built), naming people by face, sound-type detection (only loudness peaks exist), `beat_this` (beats use librosa), dissolves and speed ramps in the renderer, ritual checklist files, punch-in detection in style learning. Not in the UI yet: editing the EDL by hand on the timeline, naming faces, editing `cameras.yaml` and client presets, footage search across jobs, the job-type wizard. The UI's AI editor has only been run against a stand-in for Claude Code, not a signed-in one.
+Deferred from the plan: naming people by face, sound-type detection (only loudness peaks exist), `beat_this` (beats use librosa), punch-in detection in style learning, a voice for explainers. Not in the UI yet: naming faces, the job-type wizard, dragging clips on the timeline (hand edits are buttons on a selected clip), changing b-roll or music by hand. Built after phase 9: speed ramps, animated captions, hand editing of a cut, camera and LUT settings, dissolves, ritual checklists, footage search across jobs (`/search`), a file and folder chooser (`web/components/Picker.tsx`, `api.browse`: home folder, connected drives and the media root only), graphics in the Premiere timeline. The UI's AI editor has only been run against a stand-in for Claude Code, not a signed-in one.
 
-Phase 7 limits: shorts are picked by the editor from the transcript only (no local scoring of moments, no speaker detection, so framing two speakers is set by hand); a short comes from one source file; translated captions are timed per line, not per word; covers carry no title text (phase 8). Phase 8 limits: overlays are not in the Premiere export; the one Remotion template (`stat-counter`) previews as a single frame in the UI, not as motion; animated word-by-word captions are still FFmpeg's, not HyperFrames; templates were checked with system fonts only, no client logo or brand font yet; no folder or photo picker in the UI (paths are typed).
+Phase 7 limits: shorts are picked by the editor from the transcript only (no local scoring of moments, no speaker detection, so framing two speakers is set by hand); a short comes from one source file; translated captions are timed per line, not per word; covers carry no title text (phase 8). Phase 8 limits: the one Remotion template (`stat-counter`) previews as a single frame in the UI, not as motion; templates were checked with system fonts only, no client logo or brand font yet; search finds a shot only by its label, so unlabelled footage is found by file name alone.
 
 Phase 9 limits: the spend figure is Claude Code's own estimate at API prices and has only been exercised with the stand-in script, not a signed-in Claude Code; only UI turns are counted. Nothing stops a `vx` command in a terminal from running beside the UI's queue. The disk check is a rough estimate. Explainers have no voice of their own (recordings are supplied), hard cuts between scenes, and no captions.
 

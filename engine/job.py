@@ -104,6 +104,22 @@ class Job:
         raw = (yaml.safe_load(path.read_text()) or {}).get("cameras", {})
         return {name: Camera(**cfg) for name, cfg in raw.items()}
 
+    def save_cameras(self, cameras: dict[str, dict]) -> dict[str, int]:
+        """Write cameras.yaml and name every known file's camera again. Returns files per camera ("" = no camera)."""
+        parsed = {name: Camera(**cfg) for name, cfg in cameras.items()}
+        text = ("# One entry per camera: `match` is a pattern on the file's path inside the footage folder (A7S3/* or *_DJI_*),\n"
+                "# `lut` a .cube file that turns the camera's log picture into normal colour, `log` a label for people.\n")
+        data = {"cameras": {name: {k: v for k, v in cam.model_dump().items() if v} for name, cam in parsed.items()}}
+        (self.root / "cameras.yaml").write_text(text + yaml.safe_dump(data, allow_unicode=True, sort_keys=False), encoding="utf-8")
+        self.__dict__.pop("cameras", None)
+        counts: dict[str, int] = {}
+        for row in self.catalog.files():
+            camera, roll = self.classify(row.path)
+            if camera != row.camera or roll != row.roll:
+                self.catalog.upsert_file(row.fp, row.path, row.info, camera, roll)
+            counts[camera] = counts.get(camera, 0) + 1
+        return counts
+
     def path(self, *parts: str) -> Path:
         return self.root.joinpath(*parts)
 

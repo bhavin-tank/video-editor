@@ -55,7 +55,7 @@ Rules for this file:
 
 - `captions` uses the EDL caption fields exactly (`enabled`, `style`, `max_words`, `uppercase`, `size`, `position`, `color`, `highlight`, `outline`, `font`), so it can be applied directly. Set `"enabled": false` if the reference has none. Put anything those fields cannot express in `caption_notes`.
 - `structure` seconds should add up to about the reference's length.
-- List under `not_reproducible` every technique you see that the engine cannot do yet (speed ramps, dissolves, animated captions, overlays, split screens), so nobody expects it in the render.
+- List under `not_reproducible` every technique you see that the engine cannot do yet (split screens, masks, 3D moves, effects on the picture; dissolves, speed ramps, word-by-word animated captions and template titles can be done), so nobody expects it in the render.
 - If the frames do not show something clearly, write `unclear`. Do not guess.
 
 ## 3. Report

@@ -80,9 +80,23 @@ def atempo_chain(speed: float) -> list[str]:
     return out
 
 
+def ramp_expression(seg: Segment) -> str:
+    """Output time for each source time T of a ramped clip, as an FFmpeg expression (commas escaped for a filter chain)."""
+    pieces = seg.ramp_pieces()
+    t_end, v_end = pieces[-1][1], pieces[-1][3]
+    expr = f"{seg.duration:.6f}+(T-{t_end:.6f})/{v_end:.6f}"  # held frames past the out point carry on at the last speed
+    for t0, t1, v0, v1, at in reversed(pieces):
+        k = (v1 - v0) / (t1 - t0)
+        here = f"{at:.6f}+(T-{t0:.6f})/{v0:.6f}" if abs(k) < 1e-9 else f"{at:.6f}+log(({v0:.6f}+{k:.6f}*(T-{t0:.6f}))/{v0:.6f})/{k:.6f}"
+        expr = f"if(lt(T\\,{t1:.6f})\\,{here}\\,{expr})"
+    return f"({expr})/TB"
+
+
 def video_filters(seg: Segment, colour: list[str], t: Target, duration: float) -> str:
     f = list(colour)
-    if abs(seg.speed - 1.0) > 1e-6:
+    if seg.ramp:
+        f.append(f"setpts='{ramp_expression(seg)}'")
+    elif abs(seg.speed - 1.0) > 1e-6:
         f.append(f"setpts=PTS/{seg.speed:.6f}")
     f.append(f"fps={t.fps:.5f}")
     f.append(reframe_filter(seg.reframe, t.width, t.height))
@@ -129,7 +143,7 @@ class Renderer:
         frames = self.edl.frames(seg)
         duration = frames / t.fps
         vf = video_filters(seg, colour, t, duration)
-        silent = video_only or seg.mute or not has_audio or kind != "video"
+        silent = video_only or seg.mute or bool(seg.ramp) or not has_audio or kind != "video"  # a ramped clip plays without its sound
         af = "" if silent else audio_filters(seg, duration)
         key = hashlib.sha1(json.dumps(
             [RENDER_VERSION, fp, str(src), seg.in_, seg.out, vf, af, video_only, t.encoder, frames], sort_keys=True
@@ -160,6 +174,38 @@ class Renderer:
         tmp.replace(out)
         self.stats["segments_rendered"] += 1
         return out
+
+    def transition(self, a: Segment, b: Segment) -> tuple[Path, int]:
+        """The picture of a cross-dissolve from a into b, and its length in frames. It is laid over the cut, centred on it.
+
+        Each side plays on past its cut point for half the dissolve (its handle). Where the source has no handle
+        (b starts at the file's first frame, a ends on its last), the edge frame is held.
+        """
+        t = self.target
+        half = max(1, round(b.dissolve * t.fps / 2))
+        h = half / t.fps
+        length = 2 * h
+        sa = a.ramp[-1][1] if a.ramp else a.speed  # the speed each clip has at the cut
+        sb = b.ramp[0][1] if b.ramp else b.speed
+        plain = {"fade_in": 0, "fade_out": 0, "ramp": None}
+        tail = a.model_copy(update={**plain, "id": f"{a.id} tail", "in_": a.out - h * sa, "out": a.out + h * sa, "speed": sa})
+        short = max(0.0, h * sb - b.in_) / sb  # seconds of handle b does not have
+        head = b.model_copy(update={**plain, "id": f"{b.id} head", "in_": max(0.0, b.in_ - h * sb), "out": b.in_ + h * sb, "speed": sb})
+        pa, pb = self.segment(tail, video_only=True), self.segment(head, video_only=True)
+        key = hashlib.sha1(json.dumps([RENDER_VERSION, "dissolve", pa.name, pb.name, half, round(short, 4), t.encoder]).encode()).hexdigest()[:20]
+        out = self.job.path("cache", "segments", f"x_{key}.mov")
+        if out.exists() and out.stat().st_size > 0:
+            return out, 2 * half
+        self.log(f"dissolve {a.id} > {b.id} ({length:.2f}s)")
+        pad_b = f"tpad=start_mode=clone:start_duration={short:.4f}:stop_mode=clone:stop_duration={length:.4f}"
+        graph = (f"[0:v]tpad=stop_mode=clone:stop_duration={length:.4f},trim=duration={length:.5f},setpts=PTS-STARTPTS,fps={t.fps:.5f}[a];"
+                 f"[1:v]{pad_b},trim=duration={length:.5f},setpts=PTS-STARTPTS,fps={t.fps:.5f}[b];"
+                 f"[a][b]xfade=transition=fade:duration={length:.5f}:offset=0,format=yuv420p[v]")
+        tmp = out.with_suffix(".part.mov")
+        ffmpeg("-i", pa, "-i", pb, "-filter_complex", graph, "-map", "[v]", "-an", *t.encoder,
+               "-video_track_timescale", "90000", "-frames:v", str(2 * half), tmp)
+        tmp.replace(out)
+        return out, 2 * half
 
     # whole edit ------------------------------------------------------------
     def _next_output(self) -> Path:
@@ -239,24 +285,44 @@ class Renderer:
         inputs: list[str] = ["-i", str(base)]
         v_lines: list[str] = []
         v_label = "0:v"
-        for i, b in enumerate(edl.broll, 1):
-            clip = self.segment(b, video_only=True)
-            inputs += ["-i", str(clip)]
-            d = edl.frames(b) / t.fps
-            v_lines.append(f"[{i}:v]setpts=PTS-STARTPTS+{b.at:.4f}/TB[b{i}]")
-            v_lines.append(f"[{v_label.strip('[]')}][b{i}]overlay=eof_action=pass:enable='between(t,{b.at:.4f},{b.at + d:.4f})'[v{i}]")
-            v_label = f"[v{i}]"
+        count = 0  # inputs after the base, in the order they are added
+
+        def lay(clip: Path, at: float, d: float, tag: str, pre: str = "") -> None:
+            """Lay a video-only clip over the picture for its own window (the b-roll rule in LESSONS.md)."""
+            nonlocal v_label, count
+            count += 1
+            inputs.extend(["-i", str(clip)])
+            v_lines.append(f"[{count}:v]{pre}setpts=PTS-STARTPTS+{at:.4f}/TB[{tag}{count}]")
+            v_lines.append(f"[{v_label.strip('[]')}][{tag}{count}]overlay=eof_action=pass:enable='between(t,{at:.4f},{at + d:.4f})'[v{tag}{count}]")
+            v_label = f"[v{tag}{count}]"
+
+        timeline = edl.timeline()
+        for (a, _, _), (b, start, _) in zip(timeline, timeline[1:]):  # dissolves sit under b-roll and graphics
+            if b.dissolve > 0:
+                clip, n = self.transition(a, b)
+                lay(clip, start - n / 2 / t.fps, n / t.fps, "x")
+        for b in edl.broll:
+            lay(self.segment(b, video_only=True), b.at, edl.frames(b) / t.fps, "b")
         look = graphics.preset(graphics.preset_name(self.job)) if edl.overlays else {}
-        for k, o in enumerate(edl.overlays, 1):  # drawn once at full size, scaled to the draft; cached per content
+        for o in edl.overlays:  # drawn once at full size, scaled to the draft; cached per content
             clip = graphics.render(o.template, o.data, look, edl.output.width, edl.output.height, o.duration, edl.output.fps,
                                    self.job.path("cache", "overlays"), log=self.log)
-            inputs += ["-i", str(clip)]
-            n = len(edl.broll) + k
-            d = o.duration or graphics.template(o.template)["duration"]
-            v_lines.append(f"[{n}:v]scale={t.width}:{t.height},setpts=PTS-STARTPTS+{o.at:.4f}/TB[g{k}]")
-            v_lines.append(f"[{v_label.strip('[]')}][g{k}]overlay=eof_action=pass:enable='between(t,{o.at:.4f},{o.at + d:.4f})'[vg{k}]")
-            v_label = f"[vg{k}]"
-        if edl.captions.enabled:  # captions go last, above every overlay
+            lay(clip, o.at, o.duration or graphics.template(o.template)["duration"], "g", pre=f"scale={t.width}:{t.height},")
+        pop = edl.captions.enabled and edl.captions.style == "pop"
+        if pop and total > captions.POP_MAX_SECONDS:
+            self.log(f"captions: animated captions are for videos up to {captions.POP_MAX_SECONDS}s; this one is {total:.0f}s, so the highlighted style is used")
+            pop = False
+        if pop:  # animated captions are one transparent layer for the whole cut, drawn once per wording and timing
+            words, missing = captions.caption_words(self.job, edl)
+            if missing:
+                self.log(f"captions: {missing} spoken words have no '{edl.captions.translation}' translation and show no caption")
+            if words:
+                clip = graphics.render("caption-words", captions.pop_data(words, edl.captions), {}, edl.output.width, edl.output.height,
+                                       total, edl.output.fps, self.job.path("cache", "overlays"), log=self.log)
+                lay(clip, 0.0, total, "c", pre=f"scale={t.width}:{t.height},")
+            else:
+                self.log("captions: no transcript for this cut, skipped")
+        elif edl.captions.enabled:  # captions go last, above every overlay
             ass = captions.write_ass(self.job, edl, work / f"captions_{os.getpid()}.ass")
             missing = captions.caption_words(self.job, edl)[1] if ass else 0
             if missing:
@@ -266,7 +332,7 @@ class Renderer:
                 v_label = "[vcap]"
             else:
                 self.log("captions: no transcript for this cut, skipped")
-        music_first = 1 + len(edl.broll) + len(edl.overlays)
+        music_first = 1 + count
         for m in edl.music:
             inputs += ["-i", str(self.job.resolve_media(m.path))]
 

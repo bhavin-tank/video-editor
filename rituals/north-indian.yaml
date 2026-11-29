@@ -1,0 +1,28 @@
+# North Indian Hindu wedding: the moments a film is expected to hold, in their usual order.
+# This is a starting list, not a rule book: families and regions differ. Edit it to how you shoot,
+# or copy it to rituals/<name>.yaml and name that file with `rituals: <name>` in a job's job.yaml.
+# `must: true` marks a moment the film should not miss. `also` lists other spellings a shot label may use.
+name: North Indian wedding
+rituals:
+  - {id: roka, name: Roka / sagai (engagement), also: [sagai, engagement, ring ceremony]}
+  - {id: haldi, name: Haldi, must: true, also: [pithi, ubtan]}
+  - {id: mehndi, name: Mehndi, must: true, also: [mehendi, henna]}
+  - {id: sangeet, name: Sangeet, must: true, also: [ladies sangeet, dance night]}
+  - {id: chooda, name: Chooda and kalire, also: [chuda, kaleere, kalire]}
+  - {id: getting-ready, name: Getting ready, also: [bride getting ready, groom getting ready, makeup]}
+  - {id: sehra, name: Sehra bandi, also: [sehrabandi, sehra]}
+  - {id: baraat, name: Baraat, must: true, also: [barat, ghodi]}
+  - {id: milni, name: Milni, also: [milani]}
+  - {id: bridal-entry, name: Bridal entry, must: true, also: [bride entry, phoolon ki chadar]}
+  - {id: varmala, name: Varmala (jaimala), must: true, also: [jaimala, garland]}
+  - {id: kanyadaan, name: Kanyadaan, must: true, also: [kanya daan]}
+  - {id: gathbandhan, name: Gathbandhan (tying the knot), also: [granthi bandhan]}
+  - {id: pheras, name: Pheras, must: true, also: [phera, saat phere, fere]}
+  - {id: sindoor, name: Sindoor and mangalsutra, must: true, also: [mangalsutra, sindur, sindoor daan]}
+  - {id: joota-chupai, name: Joota chupai, also: [joota churai, shoe hiding]}
+  - {id: ashirwad, name: Ashirwad (blessings), also: [aashirwad, blessings]}
+  - {id: vidaai, name: Vidaai, must: true, also: [vidai, bidaai]}
+  - {id: reception, name: Reception, also: [reception entry, cake cutting]}
+  - {id: couple-portraits, name: Couple portraits, must: true, also: [couple shoot, couple portrait, couple shots, portraits]}
+  - {id: family-portraits, name: Family portraits, also: [family photo, family photos, group photo, family portrait]}
+  - {id: decor, name: Decor and venue, also: [venue, details, mandap decor]}

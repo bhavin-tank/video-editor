@@ -1,4 +1,5 @@
 "use client";
+import { Picker } from "@/components/Picker";
 import { useState } from "react";
 import { Activity } from "@/components/Activity";
 import { media, send, useApi, vx } from "@/lib/client";
@@ -95,7 +96,8 @@ export default function Styles() {
       </p>
       <form onSubmit={learn} className="card mb-6 grid gap-3 p-5 md:grid-cols-[1fr_16rem_auto] md:items-end">
         <div><label className="label" htmlFor="video">Reference video (full path on this Mac)</label>
-          <input id="video" className="field font-mono" placeholder="/Users/you/Downloads/reference.mp4" value={form.video} onChange={(e) => setForm({ ...form, video: e.target.value })} required /></div>
+          <div className="flex gap-2"><input id="video" className="field font-mono" placeholder="/Users/you/Downloads/reference.mp4" value={form.video} onChange={(e) => setForm({ ...form, video: e.target.value })} required />
+            <Picker kind="video" onPick={(p) => setForm((f) => ({ ...f, video: p }))} /></div></div>
         <div><label className="label" htmlFor="name">Style name</label>
           <input id="name" className="field" placeholder="cinematic-wedding" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required /></div>
         <button className="btn btn-primary">Measure</button>

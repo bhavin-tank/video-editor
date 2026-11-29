@@ -31,7 +31,7 @@ def timeline_words(job: Job, edl: EDL) -> list[dict]:
     out: list[dict] = []
     cache: dict[str, dict | None] = {}
     for n, (seg, start, dur) in enumerate(edl.timeline()):
-        if seg.mute:
+        if seg.mute or seg.ramp:  # no sound from this clip, so no words
             continue
         if seg.source not in cache:
             row = job.media(job.resolve_media(edl.sources[seg.source].path))
@@ -108,6 +108,17 @@ def groups(words: list[dict], max_words: int) -> list[list[dict]]:
     return out
 
 
+POP_MAX_SECONDS = 120  # animated captions are drawn frame by frame in a browser: minutes of drawing per minute of video
+
+
+def pop_data(words: list[dict], c: Captions) -> dict:
+    """Field values for the `caption-words` template: the same lines and times the plain captions would show."""
+    script = next((s for s in (script_of(w["w"]) for w in words) if s != "latin"), "latin")
+    lines = [[{"w": w["w"], "s": w["s"], "e": w["e"]} for w in g] for g in groups(words, c.max_words)]
+    return {"groups": lines, "color": c.color, "highlight": c.highlight, "outline": c.outline, "size": c.size, "position": c.position,
+            "font": c.font or FONTS[script], "uppercase": c.uppercase}
+
+
 def _ass_colour(hex_rgb: str, alpha: int = 0) -> str:
     h = hex_rgb.lstrip("#")
     return f"&H{alpha:02X}{h[4:6]}{h[2:4]}{h[0:2]}".upper()
@@ -141,7 +152,7 @@ def build_ass(words: list[dict], c: Captions, width: int, height: int) -> str:
     )
     lines = []
     for g in groups(words, c.max_words):
-        if c.style == "plain":
+        if c.style == "plain":  # (a "pop" cut that is too long for animated captions falls through to highlight)
             text = " ".join(_text(w["w"], c.uppercase) for w in g)
             lines.append(f"Dialogue: 0,{_ts(g[0]['s'])},{_ts(g[-1]['e'])},cap,,0,0,0,,{text}")
             continue

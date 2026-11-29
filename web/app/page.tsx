@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ago, clock, media, send, useApi, vx } from "@/lib/client";
+import { Picker } from "@/components/Picker";
 import type { JobCard } from "@/lib/types";
 
 const jobHref = (ref: string) => `/job?${new URLSearchParams({ ref })}`;
@@ -46,7 +47,10 @@ function NewJob({ onClose }: { onClose: () => void }) {
       </div>
       <div className="md:col-span-2">
         <label className="label" htmlFor="footage">Footage folder (full path; one per line)</label>
-        <textarea id="footage" className="field font-mono" rows={2} placeholder="/Volumes/SSD/riya-arjun/footage" value={form.footage} onChange={set("footage")} required />
+        <div className="flex items-start gap-2">
+          <textarea id="footage" className="field font-mono" rows={2} placeholder="/Volumes/SSD/riya-arjun/footage" value={form.footage} onChange={set("footage")} required />
+          <Picker kind="folder" multi onPick={(p) => setForm((f) => ({ ...f, footage: [...f.footage.split("\n").map((s) => s.trim()).filter(Boolean).filter((s) => s !== p), p].join("\n") }))} />
+        </div>
         <p className="mt-1 text-xs text-dim">In Finder, right-click the folder, hold Option and choose “Copy as Pathname”. Footage is read in place and never changed.</p>
       </div>
       <div className="md:col-span-2">

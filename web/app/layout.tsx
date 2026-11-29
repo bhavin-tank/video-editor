@@ -6,6 +6,7 @@ export const metadata: Metadata = { title: "vx · video editor", description: "L
 
 const NAV = [
   { href: "/", label: "Projects" },
+  { href: "/search", label: "Find footage" },
   { href: "/templates", label: "Templates" },
   { href: "/presets", label: "Client looks" },
   { href: "/styles", label: "Styles" },

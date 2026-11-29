@@ -39,6 +39,14 @@ Show the list to the user and **wait for them to confirm or correct it** before 
 
 ## 3. Story plan: get approval
 
+Check the footage against the family's tradition first:
+
+```bash
+uv run vx rituals <job> --list gujarati      # or north-indian; lists are in rituals/, one per tradition
+```
+
+Each line is one expected moment: how many labelled shots hold it and its best shots. `MISS` on a starred moment means no labelled shot or event has it: tell the user before planning, it may be unlabelled, on a card not copied, or not filmed. Set `rituals: gujarati` in `job.yaml` so later checks need no flag. After the film EDL exists, run `uv run vx rituals <job> <film>.json` and fix every moment under `FILMED BUT NOT IN THIS CUT` unless the user asked to leave it out.
+
 Propose a chapter list with target minutes. A common order for an Indian wedding film: opening montage, getting ready, haldi, mehndi, sangeet, baraat, varmala, pheras and the rituals around them, vidaai, reception, closing. Use only chapters the footage covers.
 
 Moments that must not be cut, when present (check labels and the transcript if speeches were transcribed):
@@ -99,7 +107,7 @@ Append a dated line to `<job>/project.md` after each session: chapters done, fee
 
 ## What to tell the user plainly
 
-- This is an assembly cut. Colour grading, transitions, titles, fine audio mixing and taste are the editor's job in Premiere.
+- This is an assembly cut. Colour grading, titles, fine audio mixing and taste are the editor's job in Premiere. A simple cross-dissolve between two clips is `"dissolve": 0.8` on the later clip (centred on the cut, adds no length, carried into the Premiere timeline); use it between chapters or places, not inside a ritual.
 - Angle choice is by footage quality and variety, not by who is speaking or where the action is. Expect to swap angles in Premiere; the alternates are there for that.
 - People are not recognised by name yet. "Bride's father" comes only from your shot labels.
 - Clips placed `by_clock` may be seconds off.

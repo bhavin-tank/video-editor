@@ -30,9 +30,15 @@ def proxy_path(job: Job, row: FileRow) -> Path:
     return job.path("cache", "proxies", f"{row.fp}.mp4")
 
 
+def _lut(job: Job, row: FileRow) -> str:
+    camera = job.camera_for(row)
+    return (camera.lut or "") if camera and not row.info.hdr else ""
+
+
 def get_proxy(job: Job, row: FileRow) -> Path | None:
+    """The small copy of a file, unless it was made with another LUT than the camera has now (the draft would not match the final)."""
     hit = job.catalog.get(row.fp, "proxy", PROXY_VERSION)
-    if hit and Path(hit["path"]).exists():
+    if hit and Path(hit["path"]).exists() and hit.get("lut", "") == _lut(job, row):
         return Path(hit["path"])
     return None
 
@@ -50,7 +56,7 @@ def make_proxy(job: Job, row: FileRow) -> Path:
     args = ["-i", row.path, "-vf", ",".join(filters), "-c:v", "h264_videotoolbox", "-b:v", "2M", "-allow_sw", "1"]
     args += ["-c:a", "aac", "-b:a", "128k", "-ac", "2"] if info.has_audio else ["-an"]
     ffmpeg(*args, "-movflags", "+faststart", out)
-    job.catalog.put(row.fp, "proxy", {"path": str(out)}, PROXY_VERSION)
+    job.catalog.put(row.fp, "proxy", {"path": str(out), "lut": _lut(job, row)}, PROXY_VERSION)
     return out
 
 

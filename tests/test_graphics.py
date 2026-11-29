@@ -112,6 +112,19 @@ def test_overlay_is_transparent_cached_and_drawn_on_the_cut(job, footage):
     render.render(job, edl.model_copy(update={"title": "again"}), "draft", log=lines.append)
     assert not any("graphic" in line for line in lines)  # drawn once
 
+    from engine import export
+
+    two = edl.model_copy(update={"overlays": [*edl.overlays, edl.overlays[0].model_copy(update={"id": "o2", "at": 1.5})]})  # overlaps o1
+    written = export.export(job, two, job.path("renders"), "cut", log=lines.append)
+    kept = sorted(written["graphics"].glob("*.mov"))
+    assert len(kept) == 2 and probe(kept[0]).width == 1080 and not any("graphic" in line for line in lines)  # copied from the cache, not drawn again
+    timeline = export.build(job, two, export.overlay_files(job, two, job.path("renders")))  # keep it alive while its tracks are read
+    tracks = {t.name: t for t in timeline.tracks}
+    assert {"V graphics 1", "V graphics 2"} <= set(tracks)  # graphics that overlap in time get a track each
+    clip = [c for c in tracks["V graphics 1"] if type(c).__name__ == "Clip"][0]
+    assert clip.media_reference.target_url.endswith(".mov") and clip.source_range.duration.value == 60 and clip.metadata["vx_template"] == "lower-third"
+    assert "lower-third: o1" in written["fcp7_xml"].read_text()
+
 
 @needs_renderer
 def test_graphic_video_with_music(job, footage, tmp_path):
@@ -158,3 +171,28 @@ def test_remotion_template_as_video_overlay_and_still(job, footage, tmp_path, mo
     assert shown["still"] and "data:image/jpeg;base64," in shown["html"]
     with pytest.raises(ValueError, match="no field colour"):
         api.template_preview("stat-counter", {"colour": "red"})
+
+
+@needs_renderer
+def test_animated_captions_layer(tmp_path):
+    from engine import captions
+    from engine.edl import Captions
+
+    words = [{"w": "नमस्ते", "s": 0.2, "e": 0.6, "seg": 0}, {"w": "दोस्तों", "s": 0.6, "e": 1.0, "seg": 0}, {"w": "next", "s": 2.5, "e": 2.9, "seg": 0}]
+    data = captions.pop_data(words, Captions(enabled=True, style="pop", highlight="#00FF00"))
+    assert [[w["w"] for w in g] for g in data["groups"]] == [["नमस्ते", "दोस्तों"], ["next"]]  # a pause starts a new line
+    assert data["font"] == "Kohinoor Devanagari" and data["highlight"] == "#00FF00"
+    clip = graphics.render("caption-words", data, {}, 540, 960, 1.5, 30, tmp_path / "c")
+    assert clip.suffix == ".mov" and abs(probe(clip).duration - 1.5) < 0.05
+
+    def ink(at: float) -> float:  # how much of the caption band is drawn (not see-through) at a time
+        out = tmp_path / "a.txt"
+        ffmpeg("-i", clip, "-vf", f"trim=start={at},crop=iw:ih*0.12:0:ih*0.66,alphaextract,signalstats,metadata=print:key=lavfi.signalstats.YAVG:file={out}",
+               "-frames:v", "1", "-f", "null", "-")
+        return float(out.read_text().split("YAVG=")[1].split()[0])
+
+    empty = ink(0.05)  # nothing before the first word is said (a see-through 12-bit picture reads 256, not 0)
+    one, two, gone = ink(0.45) - empty, ink(0.9) - empty, ink(1.3) - empty
+    assert empty < 260 and one > 20 and two > one * 1.3, (empty, one, two)  # one word, then two
+    assert abs(gone) < 1, gone  # the line leaves when it has been said
+    assert "caption-words" not in {t["name"] for t in __import__("engine.api", fromlist=["x"]).templates()["templates"]}  # not offered in the UI

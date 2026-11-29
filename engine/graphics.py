@@ -156,7 +156,7 @@ def values(meta: dict, data: dict) -> dict:
     for fid, f in known.items():
         v = data.get(fid, f.get("default", ""))
         if f.get("options") and v not in f["options"]:
-            raise ValueError(f"template '{meta['name']}': {fid} must be one of {', '.join(f['options'])}")
+            raise ValueError(f"template '{meta['name']}': {fid} must be one of {', '.join(str(o) for o in f['options'])}")
         out[fid] = v
     return out
 

@@ -159,3 +159,51 @@ def test_explainer_video_with_voice_and_music(job, footage, tmp_path):
     assert "loudness -1" in r.output and job.path("cache", "graphic_Demo_final_v1.jpg").exists()
     again = CliRunner().invoke(app, ["explainer", str(job.root), str(path)])
     assert "graphic " not in again.output and job.path("renders", "Demo_final_v2.mp4").exists()  # scenes are drawn once
+
+
+def test_file_chooser_lists_only_what_can_be_chosen(tmp_path, footage, monkeypatch):
+    home = tmp_path / "home"
+    (home / "Movies" / "shoot").mkdir(parents=True)
+    (home / ".secret").mkdir()
+    for name in ("a.mp4", "b.MOV", "notes.txt", "logo.png", ".hidden.mp4"):
+        (home / "Movies" / name).write_text("x")
+    monkeypatch.setattr("pathlib.Path.home", lambda: home)
+    monkeypatch.setenv("VX_MEDIA_ROOT", str(tmp_path / "media"))
+
+    top = api.browse()
+    assert top["path"] == str(home.resolve()) and top["parent"] is None and [e["name"] for e in top["entries"]] == ["Movies"]
+    assert {"Home", "Movies"} <= {p["name"] for p in top["places"]}
+    videos = api.browse(str(home / "Movies"), "video")
+    assert [(e["name"], e["dir"]) for e in videos["entries"]] == [("shoot", True), ("a.mp4", False), ("b.MOV", False)] and videos["hidden"] == 2
+    assert videos["parent"] == str(home.resolve())
+    assert [e["name"] for e in api.browse(str(home / "Movies"), "folder")["entries"]] == ["shoot"]
+    assert [e["name"] for e in api.browse(str(home / "Movies"), "image")["entries"]] == ["shoot", "logo.png"]
+    for bad, why in ((("/etc",), "cannot be opened"), ((str(home / "Movies" / ".." / ".." / ".."),), "cannot be opened"),
+                     ((str(home / "Movies" / "a.mp4"),), "Not a folder"), ((str(home), "exe"), "Unknown kind")):
+        with pytest.raises(ValueError, match=why):
+            api.browse(*bad)
+
+
+def test_cameras_and_luts_from_the_ui(job, footage, tmp_path):
+    from engine import ingest
+
+    ingest.ingest(job, log=lambda *_: None)
+    ref = str(job.root)
+    lut = tmp_path / "flat.cube"  # an identity LUT is enough to prove it is applied and remembered
+    lut.write_text("LUT_3D_SIZE 2\n" + "".join(f"{r} {g} {b}\n" for b in (0, 1) for g in (0, 1) for r in (0, 1)))
+
+    for bad, why in (({"A7": {"match": ""}}, "which files"), ({"A/7": {"match": "*"}}, "letters, numbers"), ({"A7": {"match": "*", "lut": "/nope.cube"}}, "must be a .cube file"),
+                     ({"A7": {"match": "*", "lut": str(footage / "photo.jpg")}}, "must be a .cube file"), ({"A7": {"match": "*", "colour": 1}}, "unknown setting colour")):
+        with pytest.raises(ValueError, match=why):
+            api.save_cameras(ref, bad)
+
+    got = api.save_cameras(ref, {"Main": {"match": "camA/*", "lut": str(lut), "log": "slog3"}, "Drone": {"match": "*_DJI_*"}})
+    assert got["cameras"]["Main"] == {"match": "camA/*", "lut": str(lut.resolve()), "log": "slog3"} and got["unmatched"] == ["Drone"]
+    assert got["files"]["Main"] >= 2 and got["proxies_to_remake"] >= 1  # camA's small copies were made without the LUT
+    fresh = Job(job.root)
+    row = next(r for r in fresh.catalog.files("video") if r.path.name == "talk.mp4")
+    assert row.camera == "Main" and ingest.get_proxy(fresh, row) is None
+    stats = ingest.ingest(fresh, log=lambda *_: None)
+    assert stats["proxies_made"] == got["proxies_to_remake"] and ingest.get_proxy(fresh, row)
+    assert api.save_cameras(ref, got["cameras"])["proxies_to_remake"] == 0  # saving the same again changes nothing
+    assert api.job(ref)["camera_setup"]["Drone"]["lut"] is None

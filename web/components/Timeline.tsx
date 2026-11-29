@@ -13,24 +13,24 @@ function Row({ label, children, height = "h-9" }: { label: string; children: Rea
   );
 }
 
-function Block({ clip, total, onSeek, color }: { clip: Clip; total: number; onSeek: (t: number) => void; color: string }) {
+function Block({ clip, total, onSeek, color, selected = false }: { clip: Clip; total: number; onSeek: (t: number) => void; color: string; selected?: boolean }) {
   const name = clip.camera || clip.file;
   const title = [`${clip.id} · ${clip.file}`, clip.camera && `camera ${clip.camera}`, `at ${clock(clip.start)} for ${clip.duration.toFixed(2)}s`,
-    clip.speed && clip.speed !== 1 && `speed ${clip.speed}x`, clip.alternates?.length && `other angles: ${clip.alternates.join(", ")}`, clip.note]
+    clip.speed && clip.speed !== 1 && `speed ${clip.speed}x`, clip.ramp && "speed ramp", !!clip.dissolve && `dissolve in ${clip.dissolve}s`, clip.alternates?.length && `other angles: ${clip.alternates.join(", ")}`, clip.note]
     .filter(Boolean).join("\n");
   return (
     <button
       type="button" title={title} onClick={() => onSeek(clip.start)}
-      className="absolute inset-y-0 overflow-hidden border-r border-ink px-1 text-left text-[10px] leading-9 whitespace-nowrap text-white/90 hover:brightness-125"
+      className={`absolute inset-y-0 overflow-hidden border-r border-ink px-1 text-left text-[10px] leading-9 whitespace-nowrap text-white/90 hover:brightness-125 ${selected ? "z-10 outline-2 -outline-offset-2 outline-accent" : ""}`}
       style={{ left: `${(clip.start / total) * 100}%`, width: `${(clip.duration / total) * 100}%`, background: color }}
     >
-      {name}
+      {clip.dissolve ? "◢ " : ""}{name}
     </button>
   );
 }
 
 /** The edit as tracks: chapters, main picture, b-roll and sound. Click anywhere to jump the player there. */
-export function Timeline({ edl, time, onSeek }: { edl: EdlDetail; time: number; onSeek: (t: number) => void }) {
+export function Timeline({ edl, time, onSeek, selected, onSelect }: { edl: EdlDetail; time: number; onSeek: (t: number) => void; selected?: string; onSelect?: (id: string) => void }) {
   const total = Math.max(edl.duration, 0.001);
   const chapters = edl.segments.filter((s) => s.chapter).map((s) => ({ at: s.start, name: s.chapter as string }));
   const marks = [...chapters, ...edl.markers.filter((m) => !chapters.some((c) => Math.abs(c.at - m.at) < 0.05))].sort((a, b) => a.at - b.at);
@@ -58,7 +58,7 @@ export function Timeline({ edl, time, onSeek }: { edl: EdlDetail; time: number; 
         </Row>
       )}
       <div className="relative space-y-1">
-        <Row label="Picture">{edl.segments.map((s) => <Block key={s.id} clip={s} total={total} onSeek={onSeek} color={colour(s)} />)}</Row>
+        <Row label="Picture">{edl.segments.map((s) => <Block key={s.id} clip={s} total={total} onSeek={(t) => { onSeek(t); onSelect?.(s.id); }} color={colour(s)} selected={s.id === selected} />)}</Row>
         {edl.broll.length > 0 && <Row label="B-roll">{edl.broll.map((s) => <Block key={s.id} clip={s} total={total} onSeek={onSeek} color="#59606c" />)}</Row>}
         {edl.music.map((m, i) => (
           <Row key={i} label={m.role === "main" ? "Recorder" : "Music"} height="h-6">

@@ -95,3 +95,58 @@ def test_cut_to_the_beat(wjob, wedding):
     out, _ = render.render(wjob, edl, "draft", log=lambda _: None)
     report = verify.verify(out, edl)
     assert report["problems"] == [], report["problems"]
+
+
+def test_ritual_checklist(wjob):
+    from typer.testing import CliRunner
+
+    from engine import rituals
+    from engine.cli import app
+    from engine.edl import EDL
+
+    assert {"gujarati", "north-indian"} <= set(rituals.names())
+    for name in rituals.names():  # every list is well formed: unique ids, at least one must-have
+        items = rituals.checklist(name)["rituals"]
+        assert len({r["id"] for r in items}) == len(items) > 10 and any(r["must"] for r in items)
+    with pytest.raises(ValueError, match="No checklist"):
+        rituals.checklist("../engine")
+    with pytest.raises(ValueError, match="Say which checklist"):
+        rituals.report(wjob)
+
+    found, _ = shots.all_shots(wjob)
+    a, b = found[0], found[1]
+    shots.set_labels(wjob, {a.id: {"moment": "Varmala, bride laughing", "people": "couple, family"}, b.id: {"moment": "pheras round two"}})
+    wjob.update_config(rituals="gujarati", events=[{"id": 1, "name": "vidaai", "start": 0, "end": 10, "clips": 1, "cameras": []}])
+    r = rituals.report(Job(wjob.root))
+    rows = {x["id"]: x for x in r["rituals"]}
+    assert rows["jaimala"]["shots"] == 1 and rows["jaimala"]["best"] == [a.id]  # "varmala" is another spelling of jaimala
+    assert rows["mangal-phera"]["shots"] == 1 and rows["saptapadi"]["shots"] == 0
+    assert rows["family-portraits"]["shots"] == 0  # "family" under people is not a ritual
+    assert rows["vidaai"]["event"] == "vidaai" and "Vidaai" not in r["missing_in_footage"]
+    assert "Kanyadaan" in r["missing_in_footage"] and "Jaimala (varmala)" not in r["missing_in_footage"]
+
+    cut = EDL.model_validate({"title": "c", "sources": {"x": {"path": a.file}}, "segments": [{"id": "s1", "source": "x", "in": a.start, "out": a.start + 1.0}]})
+    r = rituals.report(Job(wjob.root), edl=cut)
+    rows = {x["id"]: x for x in r["rituals"]}
+    assert rows["jaimala"]["in_cut"] == 1.0 and r["missing_in_cut"] == ["Mangal phera (four pheras)"]
+
+    out = CliRunner().invoke(app, ["rituals", str(wjob.root), "-l", "north-indian"]).output
+    assert "ok   Varmala (jaimala) *: 1 shots" in out and "MISS Haldi *: not found" in out and "NOT IN THE FOOTAGE:" in out
+
+
+def test_search_across_jobs(wjob, tmp_path):
+    from engine import api, search
+
+    found, _ = shots.all_shots(wjob)
+    shots.set_labels(wjob, {found[0].id: {"moment": "varmala", "people": "couple laughing"}, found[1].id: {"moment": "drone, venue at sunset"}})
+    other = Job.create("other client/reel", [tmp_path])  # an empty job must not break the search
+    r = search.search("couple varmala")
+    assert r["jobs_searched"] == 2 and [h["shot"] for h in r["hits"]] == [found[0].id] and r["hits"][0]["job"] == "client/wedding"
+    assert search.search("laugh")["total"] == 1  # part of a word is enough
+    assert search.search("varmala drone")["total"] == 0  # every word must match the same shot
+    files = search.search("steady pan")["hits"]
+    assert files and files[0]["kind"] == "file" and files[0]["name"] == "steady_pan.mp4"
+    assert search.search("varmala", client="other client")["total"] == 0 and api.search("VARMALA", "client")["total"] == 1
+    with pytest.raises(ValueError, match="Type what to look for"):
+        search.search("  ")
+    assert other.root.exists()

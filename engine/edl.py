@@ -7,10 +7,11 @@ position on the output timeline.
 from __future__ import annotations
 
 import json
+import math
 from pathlib import Path
 from typing import Any, Callable, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .ff import MediaInfo
 
@@ -59,13 +60,51 @@ class Segment(Strict):
     mute: bool = False
     fade_in: float = Field(0, ge=0)
     fade_out: float = Field(0, ge=0)
+    dissolve: float = Field(0, ge=0, le=5)  # seconds of cross-dissolve from the clip before, centred on the cut; adds no length
+    # A speed ramp: [[position, speed], ...] with position 0 (the clip's in) to 1 (its out). Speed changes smoothly
+    # between points, e.g. [[0, 1], [0.4, 0.3], [0.6, 0.3], [1, 1]] slows into the middle and back. The clip plays without its sound.
+    ramp: list[tuple[float, float]] | None = None
     chapter: str | None = None
     note: str | None = None
     alternates: list[Alternate] = []
 
+    @model_validator(mode="after")
+    def _check_ramp(self) -> "Segment":
+        if self.ramp is None:
+            return self
+        if not 2 <= len(self.ramp) <= 8:
+            raise ValueError("ramp needs 2 to 8 points")
+        if self.ramp[0][0] != 0 or self.ramp[-1][0] != 1:
+            raise ValueError("ramp must start at position 0 and end at position 1")
+        if any(b[0] <= a[0] for a, b in zip(self.ramp, self.ramp[1:])):
+            raise ValueError("ramp positions must increase")
+        if any(not 0.1 <= v <= 8 for _, v in self.ramp):
+            raise ValueError("ramp speeds must be between 0.1 and 8")
+        if self.speed != 1:
+            raise ValueError("give either speed or ramp, not both")
+        return self
+
+    def ramp_pieces(self) -> list[tuple[float, float, float, float, float]]:
+        """(source start, source end, speed at start, speed at end, output time at start) for each stretch of the ramp."""
+        span = self.out - self.in_
+        out, at = [], 0.0
+        for (p0, v0), (p1, v1) in zip(self.ramp or [], (self.ramp or [])[1:]):
+            t0, t1 = p0 * span, p1 * span
+            out.append((t0, t1, v0, v1, at))
+            # output time is the sum of source time divided by speed; for a straight-line change of speed that sum is a logarithm
+            at += (t1 - t0) / v0 if abs(v1 - v0) < 1e-9 else (t1 - t0) * math.log(v1 / v0) / (v1 - v0)
+        return out
+
     @property
     def duration(self) -> float:
+        if self.ramp:
+            t0, t1, v0, v1, at = self.ramp_pieces()[-1]
+            return at + ((t1 - t0) / v0 if abs(v1 - v0) < 1e-9 else (t1 - t0) * math.log(v1 / v0) / (v1 - v0))
         return (self.out - self.in_) / self.speed
+
+    @property
+    def average_speed(self) -> float:
+        return (self.out - self.in_) / self.duration
 
 
 class Broll(Segment):
@@ -94,7 +133,8 @@ class Captions(Strict):
     enabled: bool = False
     language: str | None = None  # default: the job's language
     translation: str | None = None  # show a saved translation (e.g. "en") instead of the spoken words
-    style: Literal["highlight", "plain"] = "highlight"  # highlight = current word coloured
+    # highlight = the word being said is coloured; pop = each word pops in as it is said (drawn by HyperFrames, slower, short videos only)
+    style: Literal["highlight", "plain", "pop"] = "highlight"
     font: str | None = None  # default: chosen by script (Devanagari, Gujarati, Latin)
     size: float = Field(0.042, gt=0.01, le=0.2)  # text height as a share of video height
     position: float = Field(0.74, ge=0.05, le=0.95)  # baseline, 0 = top, 1 = bottom
@@ -190,8 +230,18 @@ def check(edl: EDL, resolve: Callable[[str], Path], probe: Callable[[Path], Medi
                 problems.append(f"{label}: out {seg.out:.2f}s is past the end of the source ({info.duration:.2f}s)")
             if seg.fade_in + seg.fade_out > seg.duration + 1e-6:
                 problems.append(f"{label}: fades are longer than the clip")
+            if isinstance(seg, Broll) and seg.dissolve:
+                problems.append(f"{label}: b-roll cannot dissolve; use fade_in and fade_out")
             if isinstance(seg, Broll) and seg.at + seg.duration > total + 0.05:
                 problems.append(f"{label}: runs past the end of the video ({seg.at + seg.duration:.2f}s > {total:.2f}s)")
+    for prev, seg in zip([None, *edl.segments], edl.segments):
+        if not seg.dissolve:
+            continue
+        if prev is None:
+            problems.append(f"segment '{seg.id}': the first clip has nothing to dissolve from; use fade_in")
+        elif seg.dissolve > min(prev.duration, seg.duration) + 1e-6:
+            problems.append(f"segment '{seg.id}': a {seg.dissolve:g}s dissolve is longer than the clips it joins "
+                            f"({prev.duration:.2f}s and {seg.duration:.2f}s)")
     for i, m in enumerate(edl.music):
         path = resolve(m.path)
         if not path.exists():

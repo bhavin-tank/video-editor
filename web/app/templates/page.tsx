@@ -1,4 +1,5 @@
 "use client";
+import { Picker } from "@/components/Picker";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { Activity } from "@/components/Activity";
@@ -90,11 +91,20 @@ export default function Page() {
                 <textarea className="field h-28" placeholder="One point per line"
                   value={(values[f.id] as string[]).join("\n")} onChange={(e) => change(f.id, e.target.value.split("\n"))} />
               ) : f.type === "images" ? (
-                <textarea className="field h-28 font-mono text-xs" placeholder={"One photo per line, full path\n/Volumes/SSD/client/photos/01.jpg"}
-                  value={(values[f.id] as string[]).join("\n")} onChange={(e) => change(f.id, e.target.value.split("\n").map((s) => s.trim()).filter(Boolean))} />
+                <span className="flex items-start gap-2">
+                  <textarea className="field h-28 font-mono text-xs" placeholder={"One photo per line\n/Volumes/SSD/client/photos/01.jpg"}
+                    value={(values[f.id] as string[]).join("\n")} onChange={(e) => change(f.id, e.target.value.split("\n").map((s) => s.trim()).filter(Boolean))} />
+                  <Picker kind="image" multi label="Add…" onPick={(p) => setEdits((e) => {
+                    const now = (e[template.name]?.[f.id] ?? f.default) as string[];
+                    return { ...e, [template.name]: { ...e[template.name], [f.id]: now.includes(p) ? now : [...now, p] } };
+                  })} />
+                </span>
               ) : (
-                <input className={`field ${f.type === "image" ? "font-mono text-xs" : ""}`} placeholder={f.type === "image" ? "Full path of a photo" : ""}
-                  value={String(values[f.id])} onChange={(e) => change(f.id, e.target.value)} />
+                <span className="flex gap-2">
+                  <input className={`field ${f.type === "image" ? "font-mono text-xs" : ""}`} placeholder={f.type === "image" ? "A photo" : ""}
+                    value={String(values[f.id])} onChange={(e) => change(f.id, e.target.value)} />
+                  {f.type === "image" && <Picker kind="image" onPick={(p) => change(f.id, p)} />}
+                </span>
               )}
             </label>
           ))}
@@ -110,7 +120,7 @@ export default function Page() {
                 <label className="block"><span className="label">File name</span><input className="field" value={title} placeholder={template.title} onChange={(e) => setTitle(e.target.value)} /></label>
                 <label className="block"><span className="label">Seconds</span><input className="field" inputMode="decimal" value={seconds} placeholder={String(template.duration)} onChange={(e) => setSeconds(e.target.value)} /></label>
               </div>
-              <label className="block"><span className="label">Music file (optional)</span><input className="field font-mono text-xs" value={music} placeholder="Full path of a licensed track" onChange={(e) => setMusic(e.target.value)} /></label>
+              <label className="block"><span className="label">Music file (optional)</span><span className="flex gap-2"><input className="field font-mono text-xs" value={music} placeholder="A licensed track" onChange={(e) => setMusic(e.target.value)} /><Picker kind="audio" onPick={setMusic} /></span></label>
               <button className="btn btn-primary" disabled={!ref} onClick={make}>Make video</button>
               {!ref && <p className="text-xs text-dim">Create a job first; the video is saved in its folder.</p>}
               {ref && <p className="text-xs text-dim">The finished file appears under Deliver in <Link className="underline" href={`/job?ref=${encodeURIComponent(ref)}`}>{ref}</Link>.</p>}

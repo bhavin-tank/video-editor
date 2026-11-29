@@ -154,7 +154,10 @@ def edl(ref: str, name: str = "edl") -> dict:
         row = j.catalog.file_by_path(p)
         return {"file": p.name, "path": str(p), "camera": row.camera if row else ""}
 
+    from . import edit as edit_mod
+
     segments = [{"id": s.id, "start": round(t, 3), "duration": round(d, 3), "in": s.in_, "out": s.out, "speed": s.speed, "mute": s.mute,
+                 "dissolve": s.dissolve, "ramp": bool(s.ramp), "source_duration": round(j.media(j.resolve_media(parsed.sources[s.source].path)).info.duration, 2) if s.source in parsed.sources and j.resolve_media(parsed.sources[s.source].path).exists() else None,
                  "chapter": s.chapter, "note": s.note, "alternates": [a.camera or Path(a.source).name for a in s.alternates], **source(s.source)}
                 for s, t, d in parsed.timeline()]
     broll = [{"id": b.id, "start": b.at, "duration": round(b.duration, 3), "note": b.note, **source(b.source)} for b in parsed.broll]
@@ -167,7 +170,8 @@ def edl(ref: str, name: str = "edl") -> dict:
         problems = [str(exc)]
     return {"name": path.stem, "title": parsed.title, "output": parsed.output.model_dump(), "duration": round(total, 3),
             "captions": parsed.captions.model_dump(), "segments": segments, "broll": broll, "music": music,
-            "markers": [m.model_dump() for m in parsed.markers], "problems": problems}
+            "markers": [m.model_dump() for m in parsed.markers], "problems": problems, "undo": edit_mod.history_count(j, path.stem),
+            "overlays": [{"id": o.id, "template": o.template, "start": o.at, "duration": o.duration or 0} for o in parsed.overlays]}
 
 
 def words(ref: str) -> list[dict]:
@@ -269,7 +273,7 @@ def create(ref: str, footage: list[str], brief: str = "", language: str = "") ->
 def templates() -> dict:
     from . import graphics
 
-    return {"templates": graphics.templates(), "shapes": list(graphics.SHAPES),
+    return {"templates": [t for t in graphics.templates() if not t.get("internal")], "shapes": list(graphics.SHAPES),
             "presets": sorted(p.stem for p in graphics.PRESETS.glob("*.yaml"))}
 
 
@@ -336,6 +340,101 @@ def save_graphic(ref: str, spec: dict) -> dict:
     return {"spec": name}
 
 
+def edit_edl(ref: str, name: str, op: dict | None = None) -> dict:
+    """One hand-made change to a cut (trim, move, remove, set), or {"do": "undo"}."""
+    from . import edit as edit_mod
+
+    j = Job.resolve(ref)
+    if (op or {}).get("do") == "undo":
+        return edit_mod.undo(j, name)
+    return edit_mod.apply(j, name, op or {})
+
+
+def save_cameras(ref: str, cameras: dict | None = None) -> dict:
+    """Store the job's cameras (name, which files, LUT). Proxies made with another LUT are remade by the next `vx ingest`."""
+    from .ingest import get_proxy
+
+    j = Job.resolve(ref)
+    clean: dict[str, dict] = {}
+    for name, cfg in (cameras or {}).items():
+        name = str(name).strip()
+        if not re.fullmatch(r"[\w .-]+", name):
+            raise ValueError(f"Camera name '{name}': use letters, numbers, spaces, dots and dashes only.")
+        extra = sorted(set(cfg) - {"match", "lut", "log"})
+        if extra:
+            raise ValueError(f"camera '{name}': unknown setting {', '.join(extra)}")
+        match = str(cfg.get("match") or "").strip()
+        if not match:
+            raise ValueError(f"camera '{name}': say which files are this camera's, for example {name}/* for a folder of that name.")
+        lut = str(cfg.get("lut") or "").strip()
+        if lut:
+            path = Path(lut).expanduser()
+            if not path.is_file() or path.suffix.lower() != ".cube":
+                raise ValueError(f"camera '{name}': the LUT must be a .cube file that exists: {lut}")
+            lut = str(path.resolve())
+        clean[name] = {"match": match, "lut": lut or None, "log": str(cfg.get("log") or "").strip()[:30] or None}
+    counts = j.save_cameras(clean)
+    stale = sum(1 for r in j.catalog.files("video") if j.catalog.get(r.fp, "proxy") and not get_proxy(j, r))
+    return {"cameras": {name: cam.model_dump() for name, cam in j.cameras.items()}, "files": counts, "proxies_to_remake": stale,
+            "unmatched": [name for name in clean if not counts.get(name)]}
+
+
+BROWSE_TYPES = {
+    "lut": (".cube",),
+    "image": (".jpg", ".jpeg", ".png", ".webp", ".svg"),
+    "audio": (".wav", ".mp3", ".m4a", ".aac", ".aif", ".aiff", ".flac"),
+    "video": (".mp4", ".mov", ".m4v", ".mxf", ".mts", ".avi", ".mkv"),
+}
+
+
+def browse(path: str = "", kind: str = "folder") -> dict:
+    """One folder's contents for the UI's file chooser: sub-folders, and the files of the wanted kind. Names only.
+
+    Only the home folder, connected drives and the media root can be looked into.
+    """
+    if kind != "folder" and kind not in BROWSE_TYPES:
+        raise ValueError(f"Unknown kind '{kind}'.")
+    home = Path.home()
+    places = [{"name": "Home", "path": str(home)}]
+    for name in ("Desktop", "Downloads", "Movies", "Pictures", "Music"):
+        if (home / name).is_dir():
+            places.append({"name": name, "path": str(home / name)})
+    volumes = Path("/Volumes")
+    if volumes.is_dir():
+        places += [{"name": f"Drive: {v.name}", "path": str(v)} for v in sorted(volumes.iterdir()) if v.is_dir() and not v.name.startswith(".") and v.resolve().parent == volumes]  # not the startup disk's own link
+    root = media_root()
+    if root.is_dir():
+        places.append({"name": "Jobs", "path": str(root)})
+    allowed = [home.resolve(), volumes, root.resolve()]
+    here = Path(path).expanduser().resolve() if path else home.resolve()
+    if not any(here == a or a in here.parents for a in allowed):
+        raise ValueError("That folder cannot be opened from here. Choose one under your home folder or a connected drive.")
+    if not here.is_dir():
+        raise ValueError(f"Not a folder: {here}")
+    entries, hidden = [], 0
+    try:
+        children = sorted(here.iterdir(), key=lambda p: (not p.is_dir(), p.name.lower()))
+    except PermissionError:
+        raise ValueError(f"macOS does not let this app read {here}. Allow it in System Settings, Privacy & Security, Files and Folders.") from None
+    for child in children:
+        if child.name.startswith(".") or child.name.endswith((".app", ".photoslibrary")):
+            continue
+        if child.is_dir():
+            entries.append({"name": child.name, "path": str(child), "dir": True})
+        elif kind != "folder" and child.suffix.lower() in BROWSE_TYPES[kind]:
+            entries.append({"name": child.name, "path": str(child), "dir": False})
+        elif kind != "folder":
+            hidden += 1
+    parent = here.parent if any(here.parent == a or a in here.parent.parents for a in allowed) else None
+    return {"path": str(here), "parent": str(parent) if parent else None, "places": places, "entries": entries[:2000], "hidden": hidden}
+
+
+def search(query: str, client: str = "") -> dict:
+    from . import search as search_mod
+
+    return search_mod.search(query, client or None)
+
+
 def usage(ref: str) -> dict:
     from . import usage as usage_mod
 
@@ -355,4 +454,4 @@ def set_cap(ref: str, cap: float | None = None) -> dict:
 
 
 CALLS = {f.__name__: f for f in (jobs, job, files, edl, words, shots, shot_image, styles, settings, roots, save_brief, create,
-                                 templates, template_preview, save_graphic, usage, record_usage, set_cap, presets, save_preset)}
+                                 templates, template_preview, save_graphic, usage, record_usage, set_cap, presets, save_preset, search, browse, save_cameras, edit_edl)}

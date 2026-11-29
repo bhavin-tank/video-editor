@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
+import { Picker } from "@/components/Picker";
 import { send, useApi, vx } from "@/lib/client";
 
 type Look = Record<string, string>;
@@ -119,7 +120,10 @@ export default function PresetsPage() {
             <input className="field" value={values.font_body || ""} placeholder={fallback.font_body || "Leave empty to use the standard font"} onChange={(e) => change("font_body", e.target.value)} />
           </label>
           <label className="block"><span className="label">Logo</span>
-            <input className="field font-mono text-xs" value={values.logo || ""} placeholder="Full path of a PNG with a see-through background" onChange={(e) => change("logo", e.target.value)} />
+            <span className="flex gap-2">
+              <input className="field font-mono text-xs" value={values.logo || ""} placeholder="A PNG with a see-through background" onChange={(e) => change("logo", e.target.value)} />
+              <Picker kind="image" onPick={(p) => change("logo", p)} />
+            </span>
             <span className="mt-1 block text-xs text-dim">A copy is kept in {lib.folder}/logos, so the look still works when the client&apos;s drive is not connected.</span>
           </label>
           <div className="flex items-center gap-3 border-t border-line pt-4">

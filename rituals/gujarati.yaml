@@ -1,0 +1,29 @@
+# Gujarati Hindu wedding: the moments a film is expected to hold, in their usual order.
+# This is a starting list, not a rule book: families and regions differ. Edit it to how you shoot,
+# or copy it to rituals/<name>.yaml and name that file with `rituals: <name>` in a job's job.yaml.
+# `must: true` marks a moment the film should not miss. `also` lists other spellings a shot label may use.
+name: Gujarati wedding
+rituals:
+  - {id: ganesh-sthapana, name: Ganesh sthapana / mandap muhurat, also: [ganesh puja, ganesh sthapan, mandap mahurat, mandva mahurat]}
+  - {id: pithi, name: Pithi (haldi), must: true, also: [haldi, peethi]}
+  - {id: mehndi, name: Mehndi, must: true, also: [mehendi, henna]}
+  - {id: garba, name: Garba / sangeet, must: true, also: [sangeet, raas, dandiya, sanji]}
+  - {id: mameru, name: Mameru (mosalu), also: [mosalu, mosaru]}
+  - {id: getting-ready, name: Getting ready, also: [bride getting ready, groom getting ready, makeup]}
+  - {id: varghodo, name: Varghodo (baraat), must: true, also: [baraat, jaan, varghoda]}
+  - {id: ponkhana, name: Ponkhana (welcome of the groom), also: [ponkvu, ponkhanu, nose pulling]}
+  - {id: jaimala, name: Jaimala (varmala), must: true, also: [varmala, garland]}
+  - {id: madhuparka, name: Madhuparka, also: [madhupark]}
+  - {id: antarpat, name: Antarpat (the cloth between them)}
+  - {id: kanyadaan, name: Kanyadaan, must: true, also: [kanya daan]}
+  - {id: hasta-milap, name: Hasta milap, must: true, also: [hastamelap, hast melap, hasta melap]}
+  - {id: mangal-phera, name: Mangal phera (four pheras), must: true, also: [phera, pheras, mangal fera, fera]}
+  - {id: saptapadi, name: Saptapadi (seven steps), must: true, also: [seven steps, sapta padi]}
+  - {id: sindoor, name: Sindoor and mangalsutra, must: true, also: [mangalsutra, sindur]}
+  - {id: kansar, name: Kansar (feeding each other), also: [kansaar]}
+  - {id: ashirwad, name: Ashirwad (blessings), also: [aashirwad, blessings, akhand saubhagyavati]}
+  - {id: vidaai, name: Vidaai, must: true, also: [vidai, bidaai, kanya viday]}
+  - {id: reception, name: Reception, also: [reception entry, cake cutting]}
+  - {id: couple-portraits, name: Couple portraits, must: true, also: [couple shoot, couple portrait, couple shots, portraits]}
+  - {id: family-portraits, name: Family portraits, also: [family photo, family photos, group photo, family portrait]}
+  - {id: decor, name: Decor and venue, also: [venue, details, mandap decor]}

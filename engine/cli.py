@@ -648,6 +648,52 @@ def style_match(video: Path, name: str) -> None:
 
 
 @app.command()
+def rituals(job: str, edl: Optional[Path] = typer.Argument(None, help="A cut to check as well as the footage."),
+            checklist: Optional[str] = typer.Option(None, "--list", "-l", help="gujarati, north-indian or your own. Default: `rituals:` in job.yaml.")) -> None:
+    """Wedding checklist: which expected moments the labelled footage holds, and which a cut uses."""
+    from . import rituals as rituals_mod
+
+    j = Job.resolve(job)
+    try:
+        r = rituals_mod.report(j, checklist, _load(j, edl) if edl else None)
+    except ValueError as exc:
+        typer.echo(str(exc))
+        raise typer.Exit(1)
+    typer.echo(f"{r['checklist']} ({r['file']})")
+    if r["unlabelled_shots"]:
+        typer.echo(f"note: {r['unlabelled_shots']} usable shots have no label yet, so this list may be incomplete (vx sheets, then vx label)")
+    for row in r["rituals"]:
+        mark = "ok  " if row["shots"] or row["event"] else ("MISS" if row["must"] else "-   ")
+        cut = "" if row["in_cut"] is None else f", {row['in_cut']:.1f}s in the cut"
+        where = f"{row['shots']} shots, {row['seconds']:.0f}s{cut}" if row["shots"] else (f"event '{row['event']}' only, no labelled shots" if row["event"] else "not found")
+        best = f"  best: {' '.join(row['best'])}" if row["best"] else ""
+        typer.echo(f"{mark} {row['name']}{' *' if row['must'] else ''}: {where}{best}")
+    typer.echo("* = should not be missed")
+    if r["missing_in_footage"]:
+        typer.echo("NOT IN THE FOOTAGE: " + "; ".join(r["missing_in_footage"]))
+    if r["missing_in_cut"]:
+        typer.echo("FILMED BUT NOT IN THIS CUT: " + "; ".join(r["missing_in_cut"]))
+
+
+@app.command()
+def search(query: str, client: Optional[str] = typer.Option(None, help="Only this client's jobs."), limit: int = 30) -> None:
+    """Find footage in every job by shot label, spoken words or file name. Reads saved findings only."""
+    from . import search as search_mod
+
+    try:
+        r = search_mod.search(query, client, limit)
+    except (ValueError, FileNotFoundError) as exc:
+        typer.echo(str(exc))
+        raise typer.Exit(1)
+    for h in r["hits"]:
+        what = {"shot": f"shot {h.get('shot')}", "speech": f"said, words #{h['words'][0]}-{h['words'][1]}" if h.get("words") else "said", "file": "file"}[h["kind"]]
+        typer.echo(f"{h['job']}  {h['name']} [{h['start']:.1f}-{h['end']:.1f}]  {what}  | {h['text']}\n    {h['file']}")
+    typer.echo(f"{r['total']} found in {r['jobs_searched']} job(s)" + (f", showing {len(r['hits'])}" if r["total"] > len(r["hits"]) else ""))
+    for line in r["skipped"]:
+        typer.echo(f"could not read {line}")
+
+
+@app.command()
 def cost(job: str, cap: Optional[float] = typer.Option(None, "--cap", help="Set this job's cap in US dollars; 0 for no cap."),
          default: bool = typer.Option(False, "--default", help="Go back to the default cap from vx.toml.")) -> None:
     """What the AI editor has spent on this job in the web UI, and the job's cap."""

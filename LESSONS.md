@@ -10,6 +10,17 @@ Rules that prevent silent failures. Each one exists because breaking it produced
 - Put a 30 ms audio fade at both ends of every segment, or cuts click.
 - Never cut inside a word. Snap cut points to word boundaries and pad each edge by 30–200 ms.
 
+## Dissolves
+
+- A dissolve must not change the length of the cut. It is drawn as its own short clip and laid over the cut point like b-roll, centred on the cut, so captions, music and beat timing stay where they are.
+- Each side of a dissolve plays past its cut point for half the dissolve. Where the source has nothing there (a clip that starts on the file's first frame), hold the edge frame; starting the clip later instead makes the picture jump when the dissolve ends.
+- Check a dissolve by measuring the whole ramp frame by frame against a hard-cut render. Sampling single frames after a seek gave misleading numbers.
+
+## Speed ramps
+
+- A ramped clip's length is the sum of source time divided by speed. For a straight-line change of speed that sum is a logarithm; work it out exactly and use the same pieces for the length and for the picture's timing, or sound and later clips drift.
+- A dissolve next to a ramped clip uses the speed the clip has at the cut, not the ramp.
+
 ## Overlays
 
 - B-roll and graphics overlays need `setpts=PTS-STARTPTS+<start>/TB` and `overlay=eof_action=pass`. Without the shift the overlay plays before its window opens and shows a frozen last frame.
@@ -19,7 +30,7 @@ Rules that prevent silent failures. Each one exists because breaking it produced
 
 ## Colour
 
-- Proxies and the final render must use the same colour filters, or the draft will not match the final.
+- Proxies and the final render must use the same colour filters, or the draft will not match the final. A proxy records the LUT it was made with and is remade when the camera's LUT changes.
 - HDR sources (HLG, PQ) are tone-mapped to SDR before anything else. Log sources get their camera LUT. Never both.
 
 ## Audio
@@ -72,6 +83,7 @@ Rules that prevent silent failures. Each one exists because breaking it produced
 - Text that shrinks to fit must allow for Indic fonts drawing taller than their line box. A strict height check shrank every title to its minimum size.
 - The page must not depend on the network or the clock: libraries are written into the page, and "random" decoration uses fixed positions, so the same input always gives the same frames.
 - A frame grabbed right after a seek can compare against a picture that is not decoded yet. When measuring a difference between two videos, read a few frames and take the settled value.
+- In a HyperFrames page, a change that happens in an instant (`set`) placed exactly at the start of the timeline was not applied: the first caption word never got its highlight. Write instant changes as very short moves that start just after zero.
 - Remotion's browser loads pages over a local web address, so it cannot open a file path. Copy pictures into a folder passed as `--public-dir` and load them with `staticFile()`.
 - A Remotion template's cache key must cover `overlays/remotion/src`, not only the template folder: its picture is defined there.
 

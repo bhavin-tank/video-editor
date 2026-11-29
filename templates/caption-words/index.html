@@ -1,0 +1,51 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; background: transparent; }
+  #root { position: relative; width: {{W}}px; height: {{H}}px; overflow: hidden; background: transparent; }
+  .line { position: absolute; left: 7%; right: 7%; text-align: center; font-weight: 800; line-height: 1.3; opacity: 0; }
+  .word { display: inline-block; white-space: pre; paint-order: stroke fill; transform-origin: 50% 80%; }
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="{{DURATION}}" data-width="{{W}}" data-height="{{H}}" data-fps="{{FPS}}">
+  <div id="stage" class="clip" data-start="0" data-duration="{{DURATION}}" data-track-index="1"></div>
+</div>
+<!--VX_LIB-->
+<script>
+  VX.scene(function (d, tl, seconds) {
+    var stage = document.getElementById("stage");
+    var px = VX.height * Number(d.size || 0.042) * 0.86; // libass sizes text by line height; CSS by the font's own box
+    var fallback = '"Avenir Next", "Kohinoor Devanagari", "Kohinoor Gujarati", "Helvetica Neue", sans-serif';
+    (d.groups || []).forEach(function (group) {
+      if (!group.length) return;
+      var line = document.createElement("div");
+      line.className = "line";
+      line.style.cssText = "bottom:" + (1 - Number(d.position || 0.74)) * 100 + "%;font-size:" + px + "px;color:" + d.color +
+        ";font-family:" + (d.font ? '"' + d.font + '", ' : "") + fallback + ";text-shadow:0 " + px / 14 + "px " + px / 5 + "px rgba(0,0,0,0.55)";
+      var spans = group.map(function (w, i) { // whole words only: splitting inside an Indic word breaks its letters
+        var s = document.createElement("span");
+        s.className = "word";
+        s.style.webkitTextStroke = Math.max(2, px / 7) + "px " + d.outline;
+        s.textContent = (d.uppercase ? String(w.w).toUpperCase() : w.w) + (i < group.length - 1 ? " " : "");
+        line.appendChild(s);
+        return s;
+      });
+      stage.appendChild(line);
+      // Changes that happen in an instant are written as very short moves that start just after zero:
+      // an instant change placed exactly at the start of the timeline was not applied to the first word.
+      var at = function (t) { return Math.max(0.002, t); };
+      var start = at(group[0].s), end = Math.min(seconds, group[group.length - 1].e);
+      tl.to(line, { opacity: 1, duration: 0.001 }, start - 0.001).to(line, { opacity: 0, duration: 0.001 }, Math.max(end, start + 0.05));
+      group.forEach(function (w, i) {
+        var until = i < group.length - 1 ? group[i + 1].s : end;
+        tl.fromTo(spans[i], { opacity: 0, scale: 0.6, y: px * 0.25, color: d.highlight }, { opacity: 1, scale: 1, y: 0, color: d.highlight, duration: 0.16, ease: "back.out(2.6)" }, at(w.s))
+          .to(spans[i], { color: d.color, duration: 0.02 }, Math.max(until, at(w.s) + 0.05));
+      });
+    });
+  });
+</script>
+</body>
+</html>

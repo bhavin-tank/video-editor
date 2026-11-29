@@ -91,5 +91,5 @@ If the brief names a saved style (`uv run vx style show` lists them), add `"styl
 
 ## Limits to tell the user about
 
-- Cuts are hard cuts on the beat. Dissolves, speed ramps and titles are not built yet; they are added in Premiere from the exported timeline.
+- Cuts are hard cuts on the beat by default. A cross-dissolve is one field on the later clip: `"dissolve": 0.5` (seconds, centred on the cut, adds no length, so the beat timing holds). Use it sparingly: slow sections, the last shot, a change of place or day. Never on a fast beat-cut run. Titles come from the `make-graphic` skill. A speed ramp is `"ramp": [[0, 1], [0.4, 0.3], [0.6, 0.3], [1, 1]]` on a clip: position along the clip (0 to 1) and the speed there, smooth in between; that example slows into the middle and back. A ramped clip is longer or shorter than its source span, so run `vx validate` and read the new length, and re-time the clips after it to the beat. Use a ramp only on a steady shot with real movement (an entry, a twirl, petals), and only where the footage is 50 or 60 fps if it slows below half speed. Premiere receives the clip at its average speed with a note.
 - Shot quality scores come from general thresholds, not from this camera. A wrong rejection or a weak shot scoring high is possible.
