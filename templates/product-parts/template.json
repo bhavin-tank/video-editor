@@ -1,0 +1,19 @@
+{
+  "title": "Product parts breakdown",
+  "about": "One cut-out product photo comes apart into its visible sections, each section is shown in turn with its name and one spec, then everything snaps back together and the offer appears. Shows the outside only: the sections are areas of the one photo, marked by hand. Made for 15 seconds; the scene times scale with the length.",
+  "renderer": "hyperframes",
+  "kind": "video",
+  "duration": 15,
+  "fields": [
+    {"id": "brand", "label": "Brand name, shown when the client look has no logo", "default": "BRAND"},
+    {"id": "photo", "label": "Product photo (cut out, transparent background)", "type": "image", "default": ""},
+    {"id": "model", "label": "Model number", "default": "DT-000"},
+    {"id": "name", "label": "Product name", "default": "Product name"},
+    {"id": "parts", "label": "Sections, up to 6: name | spec | move apart x,y (% of the photo) | outline as x,y points in % of the photo", "type": "lines", "default": []},
+    {"id": "built_line", "label": "Line when it snaps back together", "default": "Built to last"},
+    {"id": "offer_line", "label": "End, small line", "default": "Limited time offer"},
+    {"id": "offer_big", "label": "End, big line", "default": "₹0,000"},
+    {"id": "phone", "label": "End, button text", "default": "CALL 00000 00000"},
+    {"id": "website", "label": "End, last line", "default": "www.example.com"}
+  ]
+}

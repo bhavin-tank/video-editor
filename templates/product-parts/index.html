@@ -1,0 +1,132 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; background: #000; }
+  #root { position: relative; width: {{W}}px; height: {{H}}px; overflow: hidden; background: var(--bg); font-family: var(--font); color: var(--ink); }
+  .stage { position: absolute; inset: 0; text-transform: uppercase; }
+  .back { position: absolute; inset: 0; background: radial-gradient(120% 70% at 50% 40%, var(--bg2) 0%, var(--bg) 70%); }
+  .back:after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(115deg, rgba(255,255,255,.028) 0 calc(var(--u) * .5), transparent calc(var(--u) * .5) calc(var(--u) * 12)); }
+  .glow { position: absolute; left: -10%; top: 8%; width: 120%; height: 62%; border-radius: 50%; background: radial-gradient(closest-side, var(--accent), transparent); opacity: 0; }
+  img { display: block; }
+  .top { position: absolute; left: 0; right: 0; top: calc(var(--u) * 6); height: calc(var(--u) * 9); display: flex; justify-content: center; align-items: center; }
+  .top img { height: 100%; }
+  .brand { font-size: calc(var(--u) * 6.5); letter-spacing: .08em; }
+  /* Everything that must be read sits above 82% of the height: Instagram covers the rest of a reel. */
+  .tool { position: absolute; left: 50%; top: calc(var(--u) * 18); height: calc(var(--u) * 104); transform-origin: 50% 0; }
+  .tool .size { height: 100%; visibility: hidden; }
+  .part { position: absolute; inset: 0; filter: drop-shadow(0 calc(var(--u) * 2.5) calc(var(--u) * 3.5) rgba(0,0,0,.65)); }
+  .part div { position: absolute; inset: 0; }
+  .part img { width: 100%; height: 100%; }
+  .sweep { position: absolute; top: -20%; left: -40%; width: calc(var(--u) * 20); height: 140%; background: linear-gradient(90deg, transparent, rgba(255,255,255,.32), transparent); transform: rotate(18deg); opacity: 0; }
+  .tag { position: absolute; left: 0; top: calc(var(--u) * 125); background: var(--accent); padding: calc(var(--u) * 1.4) calc(var(--u) * 4) calc(var(--u) * .9); font-size: calc(var(--u) * 6.4); letter-spacing: .03em; }
+  .name { position: absolute; left: calc(var(--u) * 4); right: calc(var(--u) * 4); top: calc(var(--u) * 136); font-size: calc(var(--u) * 7.2); white-space: nowrap; }
+  /* the label of the section being shown */
+  .label { position: absolute; left: 8%; right: 8%; top: calc(var(--u) * 113); opacity: 0; }
+  .label .n { position: absolute; left: 0; top: 0; font-size: calc(var(--u) * 19); line-height: 1; color: var(--accent); opacity: .9; }
+  .label .t { margin-left: calc(var(--u) * 25); font-size: calc(var(--u) * 10); line-height: 1.05; white-space: nowrap; }
+  .label .s { margin-left: calc(var(--u) * 25); margin-top: calc(var(--u) * 1.2); font-family: var(--font-body); font-weight: 700; font-size: calc(var(--u) * 5.2); color: var(--accent); white-space: nowrap; text-transform: none; }
+  .dots { position: absolute; left: 0; right: 0; top: calc(var(--u) * 141); display: flex; justify-content: center; gap: calc(var(--u) * 2); opacity: 0; }
+  .dots i { width: calc(var(--u) * 7); height: calc(var(--u) * 1); background: var(--ink); opacity: .25; }
+  .built { position: absolute; left: 4%; right: 4%; top: calc(var(--u) * 128); text-align: center; font-size: calc(var(--u) * 13); color: var(--accent); white-space: nowrap; opacity: 0; }
+  .o1 { position: absolute; left: 6%; right: 6%; top: calc(var(--u) * 86); text-align: center; font-size: calc(var(--u) * 8.5); white-space: nowrap; }
+  .o2 { position: absolute; left: 6%; right: 6%; top: calc(var(--u) * 96); text-align: center; font-size: calc(var(--u) * 23); line-height: 1.05; color: var(--accent); white-space: nowrap; }
+  .btn { position: absolute; left: 10%; right: 10%; top: calc(var(--u) * 124); background: var(--accent); text-align: center; font-size: calc(var(--u) * 7.6); padding: calc(var(--u) * 3) calc(var(--u) * 2) calc(var(--u) * 2.2); border-radius: calc(var(--u) * 1.6); white-space: nowrap; }
+  .web { position: absolute; left: 6%; right: 6%; top: calc(var(--u) * 140.5); text-align: center; font-family: var(--font-body); font-weight: 700; font-size: calc(var(--u) * 4.4); letter-spacing: .04em; white-space: nowrap; text-transform: none; }
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="{{DURATION}}" data-width="{{W}}" data-height="{{H}}" data-fps="{{FPS}}">
+  <div id="stage" class="stage clip" data-start="0" data-duration="{{DURATION}}" data-track-index="1">
+    <div class="back"></div>
+    <div class="glow"></div>
+    <div class="top"><img data-image="logo" alt=""><div class="brand" data-text="brand"></div></div>
+    <div class="tool" id="tool"><img class="size" data-image="photo" alt=""><div class="sweep"></div></div>
+    <div class="tag" data-text="model"></div><div class="name" data-text="name"></div>
+    <div id="labels"></div>
+    <div class="dots" id="dots"></div>
+    <div class="built" data-text="built_line"></div>
+    <div class="end"><div class="o1" data-text="offer_line"></div><div class="o2" data-text="offer_big"></div><div class="btn" data-text="phone"></div><div class="web" data-text="website"></div></div>
+  </div>
+</div>
+<!--VX_LIB-->
+<script>
+  VX.scene(function (d, tl, seconds) {
+    var root = document.getElementById("root"), u = Math.min(VX.width, VX.height) / 100, k = seconds / 15;
+    var on = VX.ink(getComputedStyle(root).getPropertyValue("--accent"));
+    document.querySelectorAll(".tag, .btn").forEach(function (t) { t.style.color = on; });
+    var top = document.querySelector(".top"); if (top.querySelector("img") && top.querySelector(".brand")) top.querySelector(".brand").remove();
+    var make = function (tag, cls, parent, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; parent.appendChild(e); return e; };
+    var tool = document.getElementById("tool"), sweep = tool.querySelector(".sweep"), labels = document.getElementById("labels"), dots = document.getElementById("dots");
+    gsap.set(tool, { xPercent: -50 });
+
+    // each section is the whole photo seen through its own outline, so together they are exactly the photo
+    var parts = (d.parts || []).slice(0, 6).map(function (line, i) {
+      var f = String(line).split("|").map(function (s) { return s.trim(); });
+      var move = (f[2] || "0,0").split(",").map(Number);
+      var outline = (f[3] || "0,0 100,0 100,100 0,100").split(/\s+/).map(function (p) { var xy = p.split(","); return xy[0] + "% " + xy[1] + "%"; }).join(", ");
+      var el = make("div", "part", tool), cut = make("div", "", el), im = make("img", "", cut);
+      im.src = d.photo; im.alt = ""; cut.style.clipPath = "polygon(" + outline + ")";
+      var pts = (f[3] || "50,50").split(/\s+/).map(function (p) { return p.split(",").map(Number); }); // grow from its own middle
+      var mid = function (n) { return pts.reduce(function (t, p) { return t + p[n]; }, 0) / pts.length; };
+      gsap.set(el, { transformOrigin: mid(0) + "% " + mid(1) + "%" });
+      var label = make("div", "label", labels);
+      make("div", "n", label, (i < 9 ? "0" : "") + (i + 1)); make("div", "t", label, f[0]); if (f[1]) make("div", "s", label, f[1]);
+      return { el: el, x: move[0] || 0, y: move[1] || 0, label: label, dot: make("i", "", dots) };
+    });
+    tool.appendChild(sweep);
+    if (!parts.length && d.photo) { var whole = make("div", "part", tool), im = make("img", "", make("div", "", whole)); im.src = d.photo; }
+    var els = parts.map(function (p) { return p.el; });
+
+    // scene starts for a 15-second video: whole, apart, each section, back together, offer
+    var T = { apart: 2 * k, parts: 3 * k, snap: 10 * k, end: 12 * k };
+    ["name", "built", "o1", "o2", "btn", "web"].forEach(function (c) { VX.fit(document.querySelector("." + c), 0.4); });
+    document.querySelectorAll(".label .t, .label .s").forEach(function (e) { VX.fit(e, 0.45); });
+
+    // 1 the whole product
+    tl.fromTo(".glow", { opacity: 0, scale: 0.6 }, { opacity: 0.5, scale: 1, duration: 0.6, ease: "power2.out" }, 0)
+      .fromTo(tool, { y: 50 * u, scale: 1.25, opacity: 0 }, { y: 0, scale: 1, opacity: 1, duration: 0.5, ease: "power3.out" }, 0.02)
+      .from(".tag", { xPercent: -110, duration: 0.3, ease: "power3.out" }, 0.5 * k)
+      .from(".name", { opacity: 0, x: -6 * u, duration: 0.3, ease: "power2.out" }, 0.7 * k)
+      .to(".tag, .name", { opacity: 0, duration: 0.2 }, T.apart - 0.2);
+
+    // 2 it comes apart
+    tl.to(tool, { scale: 0.88, duration: 0.5, ease: "power3.inOut" }, T.apart);
+    parts.forEach(function (p) { tl.to(p.el, { xPercent: p.x, yPercent: p.y, duration: 0.55, ease: "back.out(1.5)" }, T.apart + 0.05); });
+    tl.to(".dots", { opacity: 1, duration: 0.3 }, T.parts - 0.3);
+
+    // 3 each section in turn: it comes forward, the others fade back, its label appears
+    var each = parts.length ? (T.snap - T.parts) / parts.length : 0;
+    parts.forEach(function (p, i) {
+      var at = T.parts + i * each, others = els.filter(function (e) { return e !== p.el; });
+      tl.to(p.el, { scale: 1.14, opacity: 1, duration: 0.25, ease: "power3.out" }, at)
+        .to(others, { opacity: 0.28, scale: 1, duration: 0.25 }, at)
+        .set(p.dot, { opacity: 1, backgroundColor: getComputedStyle(root).getPropertyValue("--accent") }, at)
+        .fromTo(p.label, { opacity: 0, x: -8 * u }, { opacity: 1, x: 0, duration: 0.25, ease: "power3.out" }, at + 0.05)
+        .to(p.label, { opacity: 0, duration: 0.12 }, at + each - 0.12);
+    });
+
+    // 4 back together on the hit, one light sweep
+    tl.to(".dots", { opacity: 0, duration: 0.15 }, T.snap - 0.15)
+      .to(els, { xPercent: 0, yPercent: 0, scale: 1, opacity: 1, duration: 0.16, ease: "power4.in" }, T.snap - 0.16)
+      .to(tool, { scale: 1.06, duration: 0.16, ease: "power4.in" }, T.snap - 0.16)
+      .to(tool, { scale: 1, duration: 0.5, ease: "elastic.out(1, 0.5)" }, T.snap)
+      .fromTo(".glow", { opacity: 0.9 }, { opacity: 0.5, duration: 0.6 }, T.snap)
+      .set(sweep, { opacity: 1 }, T.snap + 0.3 * k) // shown only while it crosses: it waits beside the product, in view
+      .fromTo(sweep, { left: "-40%" }, { left: "120%", duration: 0.9, ease: "power1.inOut", immediateRender: false }, T.snap + 0.3 * k)
+      .set(sweep, { opacity: 0 }, T.snap + 0.3 * k + 0.9)
+      .fromTo(".built", { opacity: 0, scale: 1.6 }, { opacity: 1, scale: 1, duration: 0.25, ease: "power3.out" }, T.snap + 0.1)
+      .to(".built", { opacity: 0, duration: 0.2 }, T.end - 0.2);
+
+    // 5 the offer under the finished product
+    tl.set(".end", { opacity: 0 }, 0).set(".end", { opacity: 1 }, T.end)
+      .to(tool, { scale: 0.62, y: -1 * u, duration: 0.4, ease: "power3.inOut" }, T.end)
+      .from(".o1", { opacity: 0, y: 4 * u, duration: 0.25, ease: "power2.out" }, T.end + 0.25)
+      .from(".o2", { opacity: 0, scale: 1.8, duration: 0.25, ease: "power4.in" }, T.end + 0.35)
+      .from(".btn", { opacity: 0, scaleX: 0.6, duration: 0.3, ease: "back.out(1.6)" }, T.end + 0.75)
+      .from(".web", { opacity: 0, duration: 0.3 }, T.end + 0.95);
+  });
+</script>
+</body>
+</html>

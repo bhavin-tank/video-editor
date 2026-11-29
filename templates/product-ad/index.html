@@ -1,0 +1,166 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; background: #000; }
+  #root { position: relative; width: {{W}}px; height: {{H}}px; overflow: hidden; background: var(--bg); font-family: var(--font); color: var(--ink); }
+  .stage { position: absolute; inset: 0; text-transform: uppercase; }
+  .back { position: absolute; inset: 0; background: radial-gradient(120% 70% at 50% 45%, var(--bg2) 0%, var(--bg) 70%); }
+  .back:after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(115deg, rgba(255,255,255,.028) 0 calc(var(--u) * .5), transparent calc(var(--u) * .5) calc(var(--u) * 12)); }
+  .glow { position: absolute; left: -10%; top: 14%; width: 120%; height: 62%; border-radius: 50%; background: radial-gradient(closest-side, var(--accent), transparent); opacity: 0; }
+  .layer { position: absolute; inset: 0; }
+  img { display: block; }
+  .shadow { filter: drop-shadow(0 calc(var(--u) * 4) calc(var(--u) * 5) rgba(0,0,0,.7)); }
+  .top { position: absolute; left: 0; right: 0; top: calc(var(--u) * 6); height: calc(var(--u) * 9); display: flex; justify-content: center; align-items: center; }
+  .top img { height: 100%; }
+  .brand { font-size: calc(var(--u) * 6.5); letter-spacing: .08em; }
+  /* Everything that must be read sits above 82% of the height: Instagram covers the rest of a reel. */
+  /* 1 headline */
+  .ghost { position: absolute; left: -22%; top: 20%; width: 144%; opacity: 0; filter: blur(calc(var(--u) * .6)); }
+  .h1 { position: absolute; left: 4%; right: 4%; top: calc(var(--u) * 62); text-align: center; font-size: calc(var(--u) * 30); line-height: 1; color: var(--accent); white-space: nowrap; }
+  .h2 { position: absolute; left: 4%; right: 4%; top: calc(var(--u) * 93); text-align: center; font-size: calc(var(--u) * 13); line-height: 1.1; white-space: nowrap; }
+  .rule { position: absolute; left: 17%; width: 66%; top: calc(var(--u) * 110); height: calc(var(--u) * 1.4); background: var(--ink); transform-origin: 0 50%; }
+  /* 2, 3 hero and specs */
+  .herobox { position: absolute; left: 7%; width: 86%; top: calc(var(--u) * 19); height: calc(var(--u) * 104); transform-origin: 50% 0; }
+  .herobox img { width: 100%; height: 100%; object-fit: contain; }
+  .sweep { position: absolute; top: -20%; left: -30%; width: calc(var(--u) * 20); height: 140%; background: linear-gradient(90deg, transparent, rgba(255,255,255,.3), transparent); transform: rotate(18deg); opacity: 0; }
+  .tag { position: absolute; left: 0; background: var(--accent); padding: calc(var(--u) * 1.4) calc(var(--u) * 4) calc(var(--u) * .9); font-size: calc(var(--u) * 6.4); letter-spacing: .03em; }
+  .hero-tag { top: calc(var(--u) * 125); }
+  .hero-name { position: absolute; left: calc(var(--u) * 4); right: calc(var(--u) * 4); top: calc(var(--u) * 136); font-size: calc(var(--u) * 7.2); white-space: nowrap; }
+  .specs { position: absolute; left: 8%; right: 8%; top: calc(var(--u) * 76); }
+  .spec { position: relative; padding: calc(var(--u) * 2.4) 0 calc(var(--u) * 2.2) calc(var(--u) * 9); border-bottom: calc(var(--u) * .25) solid rgba(255,255,255,.18); font-family: var(--font-body); font-weight: 700; font-size: calc(var(--u) * 6.2); white-space: nowrap; text-transform: none; }
+  .spec i { position: absolute; left: calc(var(--u) * 1.4); top: calc(var(--u) * 4.4); width: calc(var(--u) * 3.6); height: calc(var(--u) * 3.6); background: var(--accent); transform: rotate(45deg); }
+  .spec small { font-weight: 500; font-size: calc(var(--u) * 4.3); opacity: .62; margin-left: calc(var(--u) * 1.5); }
+  /* 4 range, quick cuts */
+  .item { position: absolute; inset: 0; opacity: 0; }
+  .item .num { position: absolute; left: 0; right: 0; top: calc(var(--u) * 17); text-align: center; font-size: calc(var(--u) * 40); line-height: 1; color: var(--accent); opacity: .22; white-space: nowrap; }
+  .item .pic { position: absolute; left: 6%; width: 88%; top: calc(var(--u) * 42); height: calc(var(--u) * 86); }
+  .item .pic img { width: 100%; height: 100%; object-fit: contain; }
+  .item .tag { top: calc(var(--u) * 132); }
+  /* 5 line-up */
+  .lineup { position: absolute; left: 3%; right: 3%; top: calc(var(--u) * 20); display: flex; flex-wrap: wrap; justify-content: center; gap: calc(var(--u) * 3) calc(var(--u) * 1); }
+  .lineup div { width: calc(var(--u) * 30); height: calc(var(--u) * 45); }
+  .lineup img { width: 100%; height: 100%; object-fit: contain; }
+  .l1 { position: absolute; left: 4%; right: 4%; top: calc(var(--u) * 119); text-align: center; font-size: calc(var(--u) * 10); white-space: nowrap; }
+  .l2 { position: absolute; left: 4%; right: 4%; top: calc(var(--u) * 130); text-align: center; font-size: calc(var(--u) * 14.5); color: var(--accent); white-space: nowrap; }
+  /* 6 offer end card */
+  .end { background: linear-gradient(170deg, var(--accent), color-mix(in srgb, var(--accent) 58%, #000)); color: var(--on); }
+  .end .top { top: calc(var(--u) * 12); height: calc(var(--u) * 13); }
+  .end .brand { font-size: calc(var(--u) * 10); }
+  .o1 { position: absolute; left: 6%; right: 6%; top: calc(var(--u) * 35); text-align: center; font-size: calc(var(--u) * 10); white-space: nowrap; }
+  .o2 { position: absolute; left: 6%; right: 6%; top: calc(var(--u) * 48); text-align: center; font-size: calc(var(--u) * 24); line-height: 1.05; white-space: nowrap; }
+  .pair { position: absolute; left: 10%; right: 10%; top: calc(var(--u) * 78); height: calc(var(--u) * 40); display: flex; justify-content: center; gap: calc(var(--u) * 4); }
+  .pair img { height: 100%; }
+  .btn { position: absolute; left: 10%; right: 10%; top: calc(var(--u) * 123); background: var(--on); color: color-mix(in srgb, var(--accent) 62%, #000); text-align: center; font-size: calc(var(--u) * 7.6); padding: calc(var(--u) * 3) calc(var(--u) * 2) calc(var(--u) * 2.2); border-radius: calc(var(--u) * 1.6); white-space: nowrap; }
+  .web { position: absolute; left: 6%; right: 6%; top: calc(var(--u) * 139.5); text-align: center; font-family: var(--font-body); font-weight: 700; font-size: calc(var(--u) * 4.6); letter-spacing: .04em; white-space: nowrap; text-transform: none; }
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="{{DURATION}}" data-width="{{W}}" data-height="{{H}}" data-fps="{{FPS}}">
+  <div id="stage" class="stage clip" data-start="0" data-duration="{{DURATION}}" data-track-index="1">
+    <div class="back"></div>
+    <div class="glow"></div>
+    <img class="ghost" data-image="hero" alt="">
+    <div class="layer s1"><div class="h1" data-text="headline1"></div><div class="h2" data-text="headline2"></div><div class="rule"></div></div>
+    <div class="layer s2">
+      <div class="herobox"><img class="shadow" data-image="hero" alt=""><div class="sweep"></div></div>
+      <div class="tag hero-tag" data-text="hero_model"></div><div class="hero-name" data-text="hero_name"></div>
+      <div class="specs" id="specs"></div>
+    </div>
+    <div class="layer" id="items"></div>
+    <div class="layer s5"><div class="lineup" id="lineup"></div><div class="l1" data-text="range_line1"></div><div class="l2" data-text="range_line2"></div></div>
+    <div class="top main-top"><img data-image="logo" alt=""><div class="brand" data-text="brand"></div></div>
+    <div class="layer end">
+      <div class="top"><img data-image="logo" alt=""><div class="brand" data-text="brand"></div></div>
+      <div class="o1" data-text="offer_line"></div><div class="o2" data-text="offer_big"></div>
+      <div class="pair" id="pair"></div>
+      <div class="btn" data-text="phone"></div><div class="web" data-text="website"></div>
+    </div>
+  </div>
+</div>
+<!--VX_LIB-->
+<script>
+  VX.scene(function (d, tl, seconds) {
+    var root = document.getElementById("root"), u = Math.min(VX.width, VX.height) / 100, k = seconds / 15;
+    var accent = getComputedStyle(root).getPropertyValue("--accent"), on = VX.ink(accent);
+    root.style.setProperty("--on", on);
+    document.querySelectorAll(".tag").forEach(function (t) { t.style.color = on; });
+    document.querySelectorAll(".top").forEach(function (t) { if (t.querySelector("img")) { var b = t.querySelector(".brand"); if (b) b.remove(); } });
+    var make = function (tag, cls, parent, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; parent.appendChild(e); return e; };
+    var picture = function (src, parent, cls) { var im = make("img", cls || "", parent); im.src = src; im.alt = ""; return im; };
+
+    // scene starts for a 15-second video: headline, hero, specs, quick cuts, line-up, end card
+    var T = { hero: 2 * k, specs: 5 * k, cuts: 8 * k, lineup: 11 * k, end: 12.8 * k };
+    ["h1", "h2", "hero-name", "l1", "l2", "o1", "o2", "btn", "web"].forEach(function (c) { VX.fit(document.querySelector("." + c), 0.4); });
+
+    // 1 headline: slams in on the first hit, second line on the next
+    tl.fromTo(".ghost", { opacity: 0, scale: 1.15 }, { opacity: 0.16, scale: 1, duration: T.hero, ease: "none" }, 0)
+      .from(".h1", { scale: 2.6, opacity: 0, duration: 0.22, ease: "power4.in" }, 0.02)
+      .from(".h2", { y: 8 * u, opacity: 0, duration: 0.25, ease: "power3.out" }, 0.55 * k)
+      .from(".rule", { scaleX: 0, duration: 0.35, ease: "power3.out" }, 0.75 * k)
+      .to(".s1, .ghost", { opacity: 0, duration: 0.15 }, T.hero - 0.15);
+
+    // 2 hero: pushes in from below, glow and one light sweep
+    tl.set(".s2", { opacity: 0 }, 0).set(".s2", { opacity: 1 }, T.hero)
+      .fromTo(".glow", { opacity: 0, scale: 0.6 }, { opacity: 0.5, scale: 1, duration: 0.6, ease: "power2.out" }, T.hero)
+      .fromTo(".herobox", { y: 60 * u, scale: 1.25, opacity: 0 }, { y: 0, scale: 1, opacity: 1, duration: 0.55, ease: "power3.out" }, T.hero)
+      .to(".herobox", { scale: 1.05, duration: T.specs - T.hero - 0.55, ease: "none" }, T.hero + 0.55)
+      .set(".sweep", { opacity: 1 }, T.hero + 0.9 * k) // shown only while it crosses: it waits beside the product, in view
+      .fromTo(".sweep", { left: "-30%" }, { left: "115%", duration: 0.9, ease: "power1.inOut", immediateRender: false }, T.hero + 0.9 * k)
+      .set(".sweep", { opacity: 0 }, T.hero + 0.9 * k + 0.9)
+      .from(".hero-tag", { xPercent: -110, duration: 0.3, ease: "power3.out" }, T.hero + 0.5 * k)
+      .from(".hero-name", { opacity: 0, x: -6 * u, duration: 0.3, ease: "power2.out" }, T.hero + 0.7 * k);
+
+    // 3 specs: the hero moves up and shrinks, each spec ticks in
+    var specs = (d.specs || []).slice(0, 5), box = document.getElementById("specs");
+    tl.to(".herobox", { scale: 0.52, y: -2 * u, duration: 0.45, ease: "power3.inOut" }, T.specs)
+      .to(".hero-tag, .hero-name", { opacity: 0, duration: 0.2 }, T.specs);
+    specs.forEach(function (line, i) {
+      var parts = String(line).split("|"), row = make("div", "spec", box);
+      make("i", "", row); row.appendChild(document.createTextNode(parts[0].trim()));
+      if (parts[1]) make("small", "", row, parts.slice(1).join("|").trim());
+      tl.from(row, { opacity: 0, x: -10 * u, duration: 0.25, ease: "power3.out" }, T.specs + (0.6 + i * 0.45) * k);
+    });
+    tl.set(".s2", { opacity: 0 }, T.cuts).to(".glow", { opacity: 0.28, duration: 0.2 }, T.cuts);
+
+    // 4 the rest of the range: hard cuts, equal time each
+    var range = d.range || [], names = d.range_names || [], items = document.getElementById("items");
+    var each = range.length ? (T.lineup - T.cuts) / range.length : 0;
+    range.forEach(function (src, i) {
+      var it = make("div", "item", items), name = String(names[i] || "");
+      make("div", "num", it, name.replace(/^[A-Za-z]+[\s-]*/, "") || name);
+      picture(src, make("div", "pic", it), "shadow");
+      if (name) make("div", "tag", it, name).style.color = on;
+      var at = T.cuts + i * each, from = i % 2 ? -1 : 1;
+      VX.fit(it.querySelector(".num"), 0.4);
+      tl.set(it, { opacity: 1 }, at).set(it, { opacity: 0 }, at + each)
+        .fromTo(it.querySelector(".pic"), { x: from * 30 * u, scale: 1.3 }, { x: 0, scale: 1, duration: 0.22, ease: "power4.out" }, at)
+        .to(it.querySelector(".pic"), { scale: 1.06, duration: Math.max(0.05, each - 0.22), ease: "none" }, at + 0.22)
+        .fromTo(it.querySelector(".num"), { x: -from * 12 * u }, { x: from * 4 * u, duration: each, ease: "none" }, at);
+      if (name) tl.from(it.querySelector(".tag"), { xPercent: -110, duration: 0.18, ease: "power3.out" }, at + 0.05);
+    });
+
+    // 5 line-up: every product drops into place
+    var all = (d.hero ? [d.hero] : []).concat(range).slice(0, 6), lineup = document.getElementById("lineup");
+    all.forEach(function (src) { picture(src, make("div", "", lineup), "shadow"); });
+    tl.set(".s5", { opacity: 0 }, 0).set(".s5", { opacity: 1 }, T.lineup)
+      .to(".glow", { opacity: 0.4, duration: 0.3 }, T.lineup);
+    if (all.length) tl.from("#lineup div", { y: -20 * u, opacity: 0, scale: 1.2, duration: 0.3, stagger: 0.09 * k, ease: "power3.out" }, T.lineup);
+    tl.from(".l1", { opacity: 0, y: 4 * u, duration: 0.25, ease: "power2.out" }, T.lineup + 0.75 * k)
+      .from(".l2", { opacity: 0, scale: 1.5, duration: 0.25, ease: "power3.out" }, T.lineup + 0.95 * k);
+
+    // 6 offer end card: wipes up over everything on the end hit
+    var pair = document.getElementById("pair");
+    all.slice(0, 1).concat(range.slice(1, 2)).forEach(function (src) { picture(src, pair, "shadow"); });
+    tl.fromTo(".end", { yPercent: 100 }, { yPercent: 0, duration: 0.3, ease: "power4.out" }, T.end)
+      .from(".end .top", { opacity: 0, y: -6 * u, duration: 0.3, ease: "power2.out" }, T.end + 0.2)
+      .from(".o1", { opacity: 0, y: 4 * u, duration: 0.25, ease: "power2.out" }, T.end + 0.3)
+      .from(".o2", { opacity: 0, scale: 1.8, duration: 0.25, ease: "power4.in" }, T.end + 0.4)
+      .from("#pair img", { opacity: 0, y: 10 * u, duration: 0.3, stagger: 0.08, ease: "power3.out" }, T.end + 0.6)
+      .from(".btn", { opacity: 0, scaleX: 0.6, duration: 0.3, ease: "back.out(1.6)" }, T.end + 0.85)
+      .from(".web", { opacity: 0, duration: 0.3 }, T.end + 1.05);
+  });
+</script>
+</body>
+</html>

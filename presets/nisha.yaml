@@ -1,0 +1,7 @@
+# Nisha (Aimex power tools): colours taken from the tools in the product photos on 2026-11-30.
+# No brand guide or logo file has been supplied yet; replace these when it is.
+accent: "#19C2C9"        # teal of the tool bodies
+text: "#FFFFFF"
+background: "#0B0F11"    # near-black
+background2: "#1C2C30"   # dark teal, centre of the background glow
+font: "Impact"           # heavy condensed headline letters (Latin only; Indic text falls back to Kohinoor)

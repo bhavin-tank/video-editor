@@ -1,0 +1,24 @@
+{
+  "title": "Product range ad",
+  "about": "A fast product ad from cut-out product photos (transparent background): headline, a hero product with its specs, the rest of the range in quick cuts, all products lined up, and an offer end card. Made for 15 seconds; the scene times scale with the length. With music at 100 beats a minute the quick cuts land on the beat.",
+  "renderer": "hyperframes",
+  "kind": "video",
+  "duration": 15,
+  "fields": [
+    {"id": "brand", "label": "Brand name, shown when the client look has no logo", "default": "BRAND"},
+    {"id": "headline1", "label": "Headline, big word", "default": "POWER"},
+    {"id": "headline2", "label": "Headline, second line", "default": "in every job"},
+    {"id": "hero", "label": "Hero product photo (cut out)", "type": "image", "default": ""},
+    {"id": "hero_model", "label": "Hero model number", "default": "DT-000"},
+    {"id": "hero_name", "label": "Hero product name", "default": "Product name"},
+    {"id": "specs", "label": "Specs of the hero, up to 5: value | what it is", "type": "lines", "default": ["21V | power", "4.0Ah | battery"]},
+    {"id": "range", "label": "Other products, in order (cut out)", "type": "images", "default": []},
+    {"id": "range_names", "label": "Their model numbers, same order", "type": "lines", "default": []},
+    {"id": "range_line1", "label": "Line-up, first line", "default": "The complete"},
+    {"id": "range_line2", "label": "Line-up, big line", "default": "cordless range"},
+    {"id": "offer_line", "label": "End card, small line", "default": "Limited time offer"},
+    {"id": "offer_big", "label": "End card, big line", "default": "00% OFF"},
+    {"id": "phone", "label": "End card, button text", "default": "CALL 00000 00000"},
+    {"id": "website", "label": "End card, last line", "default": "www.example.com"}
+  ]
+}
