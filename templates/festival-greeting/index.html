@@ -1,0 +1,51 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; background: #000; }
+  #root { position: relative; width: {{W}}px; height: {{H}}px; overflow: hidden; background: var(--bg); font-family: var(--font); color: var(--ink); }
+  .stage { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: calc(var(--u) * 9); box-sizing: border-box; }
+  #root { background: radial-gradient(circle at 50% 38%, var(--bg2), var(--bg) 72%); }
+  .spark { position: absolute; border-radius: 50%; background: var(--accent); filter: blur(calc(var(--u) * 0.3)); }
+  .ring { position: absolute; width: calc(var(--u) * 78); height: calc(var(--u) * 78); border-radius: 50%; border: calc(var(--u) * 0.35) solid var(--accent); opacity: 0.35; }
+  .greeting { position: relative; font-weight: 700; font-size: calc(var(--u) * 13); line-height: 1.3; color: var(--accent); max-width: 100%; max-height: 34%; overflow: hidden; }
+  .message { position: relative; margin-top: calc(var(--u) * 5); font-family: var(--font-body); font-size: calc(var(--u) * 4.4); line-height: 1.5; max-width: 86%; max-height: 30%; overflow: hidden; }
+  .from { position: absolute; bottom: calc(var(--u) * 12); left: 0; right: 0; font-family: var(--font-body); font-size: calc(var(--u) * 3.6); letter-spacing: 0.08em; opacity: 0.85; }
+  .logo { position: absolute; bottom: calc(var(--u) * 20); left: 50%; transform: translateX(-50%); max-width: 30%; max-height: 10%; object-fit: contain; }
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="{{DURATION}}" data-width="{{W}}" data-height="{{H}}" data-fps="{{FPS}}">
+  <div id="stage" class="stage clip" data-start="0" data-duration="{{DURATION}}" data-track-index="1">
+    <div class="ring"></div>
+    <div class="greeting" data-text="greeting"></div>
+    <div class="message" data-text="message"></div>
+    <img class="logo" data-image="logo" alt="">
+    <div class="from" data-text="from"></div>
+  </div>
+</div>
+<!--VX_LIB-->
+<script>
+  VX.scene(function (d, tl, seconds) {
+    var stage = document.getElementById("stage"), u = Math.min(VX.width, VX.height) / 100;
+    VX.fit(document.querySelector(".greeting"));
+    VX.fit(document.querySelector(".message"), 0.6);
+    if (d.sparks !== "no") {
+      for (var i = 0; i < 26; i++) { // fixed positions: the same picture on every render
+        var s = document.createElement("div"), size = (0.5 + (i * 7 % 10) / 8) * u;
+        s.className = "spark";
+        s.style.cssText = "width:" + size + "px;height:" + size + "px;left:" + (i * 37 % 100) + "%;top:" + (i * 53 % 100) + "%";
+        stage.insertBefore(s, stage.firstChild);
+        tl.fromTo(s, { opacity: 0, y: 0 }, { opacity: 0.2 + (i % 5) / 7, y: -(8 + i % 9) * u, duration: seconds, ease: "none" }, 0);
+      }
+    }
+    tl.from(".ring", { scale: 0.5, opacity: 0, duration: 1.4, ease: "power2.out" }, 0)
+      .to(".ring", { rotation: 40, scale: 1.08, duration: seconds, ease: "none" }, 0)
+      .from(".greeting", { scale: 0.8, opacity: 0, duration: 0.9, ease: "back.out(1.4)" }, 0.5)
+      .from(".message", { y: 30, opacity: 0, duration: 0.8, ease: "power2.out" }, 1.4)
+      .from(".logo, .from", { opacity: 0, y: 20, duration: 0.7, stagger: 0.15, ease: "power2.out" }, 2.3);
+  });
+</script>
+</body>
+</html>

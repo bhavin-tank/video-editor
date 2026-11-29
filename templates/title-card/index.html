@@ -1,0 +1,37 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; background: transparent; }
+  #root { position: relative; width: {{W}}px; height: {{H}}px; overflow: hidden; background: transparent; font-family: var(--font); color: var(--ink); }
+  .stage { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: calc(var(--u) * 9); box-sizing: border-box; }
+  .shade { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.38); }
+  .title { position: relative; font-weight: 700; font-size: calc(var(--u) * 11); line-height: 1.2; max-width: 100%; max-height: 45%; overflow: hidden; text-shadow: 0 calc(var(--u) * 0.4) calc(var(--u) * 2) rgba(0, 0, 0, 0.55); }
+  .rule { position: relative; width: calc(var(--u) * 18); height: calc(var(--u) * 0.5); background: var(--accent); margin: calc(var(--u) * 3) 0; }
+  .subtitle { position: relative; font-family: var(--font-body); font-size: calc(var(--u) * 4); letter-spacing: 0.06em; text-shadow: 0 calc(var(--u) * 0.3) calc(var(--u) * 1.5) rgba(0, 0, 0, 0.6); }
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="{{DURATION}}" data-width="{{W}}" data-height="{{H}}" data-fps="{{FPS}}">
+  <div id="stage" class="stage clip" data-start="0" data-duration="{{DURATION}}" data-track-index="1">
+    <div class="shade"></div>
+    <div class="title" data-text="title"></div>
+    <div class="rule"></div>
+    <div class="subtitle" data-text="subtitle"></div>
+  </div>
+</div>
+<!--VX_LIB-->
+<script>
+  VX.scene(function (d, tl, seconds) {
+    if (d.shade === "no") document.querySelector(".shade").remove();
+    VX.fit(document.querySelector(".title"));
+    tl.from("#stage", { opacity: 0, duration: 0.4, ease: "power1.out" }, 0)
+      .from(".title", { y: 50, opacity: 0, duration: 0.7, ease: "power3.out" }, 0.15)
+      .from(".rule", { scaleX: 0, duration: 0.5, ease: "power2.out" }, 0.45)
+      .from(".subtitle", { y: 20, opacity: 0, duration: 0.5, ease: "power2.out" }, 0.6)
+      .to("#stage", { opacity: 0, duration: 0.45, ease: "power1.in" }, seconds - 0.5);
+  });
+</script>
+</body>
+</html>

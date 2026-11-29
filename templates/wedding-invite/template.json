@@ -1,0 +1,50 @@
+{
+  "title": "Wedding invitation",
+  "about": "Invitation or save-the-date: blessing line, the couple's names, date and venue. An optional photo fills the background.",
+  "renderer": "hyperframes",
+  "kind": "video",
+  "duration": 12,
+  "fields": [
+    {
+      "id": "blessing",
+      "label": "Opening line",
+      "default": "॥ श्री गणेशाय नमः ॥"
+    },
+    {
+      "id": "intro",
+      "label": "Invitation line",
+      "default": "Together with their families"
+    },
+    {
+      "id": "name1",
+      "label": "First name",
+      "default": "Riya"
+    },
+    {
+      "id": "name2",
+      "label": "Second name",
+      "default": "Arjun"
+    },
+    {
+      "id": "ask",
+      "label": "Request line",
+      "default": "invite you to celebrate their wedding"
+    },
+    {
+      "id": "date",
+      "label": "Date",
+      "default": "Saturday, 12 December 2026"
+    },
+    {
+      "id": "venue",
+      "label": "Venue",
+      "default": "The Grand Bhagwati, Ahmedabad"
+    },
+    {
+      "id": "photo",
+      "label": "Background photo (optional)",
+      "type": "image",
+      "default": ""
+    }
+  ]
+}

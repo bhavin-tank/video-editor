@@ -1,0 +1,10 @@
+# The look used when a client has no preset of their own.
+# Copy this file to presets/<client>.yaml (the client's folder name) and change it.
+# A job can name another preset with `preset: <name>` in its job.yaml.
+accent: "#FFD400"        # highlight colour: rules, buttons, small text
+text: "#FFFFFF"          # main text colour
+background: "#111418"    # background of full-screen graphics
+background2: "#2A3340"   # second background colour, for gradients
+# font: "Avenir Next"         # headline font, by its name on this Mac
+# font_body: "Avenir Next"    # font for smaller lines
+# logo: logos/client.png      # path, relative to this folder or absolute

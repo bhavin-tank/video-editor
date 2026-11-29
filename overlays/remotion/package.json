@@ -1,0 +1,11 @@
+{
+  "name": "vx-remotion",
+  "private": true,
+  "description": "Remotion templates for vx. Free only for companies of 3 people or fewer: https://remotion.pro/license",
+  "dependencies": {
+    "@remotion/cli": "4.0.547",
+    "react": "19.2.0",
+    "react-dom": "19.2.0",
+    "remotion": "4.0.547"
+  }
+}

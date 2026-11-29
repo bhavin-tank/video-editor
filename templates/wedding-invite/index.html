@@ -1,0 +1,58 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; background: #000; }
+  #root { position: relative; width: {{W}}px; height: {{H}}px; overflow: hidden; background: var(--bg); font-family: var(--font); color: var(--ink); }
+  .stage { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: calc(var(--u) * 9); box-sizing: border-box; }
+  #root { background: linear-gradient(160deg, var(--bg), var(--bg2)); }
+  .photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .veil { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,0.25), rgba(0,0,0,0.7)); }
+  .frame { position: absolute; inset: calc(var(--u) * 5); border: calc(var(--u) * 0.3) solid var(--accent); border-radius: calc(var(--u) * 2); opacity: 0.8; }
+  .stage > div { position: relative; max-width: 100%; }
+  .blessing { color: var(--accent); font-size: calc(var(--u) * 4.2); margin-bottom: calc(var(--u) * 7); }
+  .intro, .ask { font-family: var(--font-body); font-size: calc(var(--u) * 3.6); letter-spacing: 0.05em; opacity: 0.92; }
+  .names { margin: calc(var(--u) * 4) 0; font-weight: 700; line-height: 1.2; }
+  .names div { font-size: calc(var(--u) * 14); white-space: nowrap; max-width: 100%; overflow: hidden; }
+  .names .amp { font-size: calc(var(--u) * 6); color: var(--accent); margin: calc(var(--u) * 1) 0; }
+  .rule { width: calc(var(--u) * 20); height: calc(var(--u) * 0.35); background: var(--accent); margin: calc(var(--u) * 5) 0 calc(var(--u) * 4); }
+  .date { font-weight: 700; font-size: calc(var(--u) * 5); }
+  .venue { font-family: var(--font-body); font-size: calc(var(--u) * 3.6); margin-top: calc(var(--u) * 1.5); opacity: 0.92; }
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="{{DURATION}}" data-width="{{W}}" data-height="{{H}}" data-fps="{{FPS}}">
+  <div id="stage" class="stage clip" data-start="0" data-duration="{{DURATION}}" data-track-index="1">
+    <img class="photo" data-image="photo" alt="">
+    <div class="veil"></div>
+    <div class="frame"></div>
+    <div class="blessing" data-text="blessing"></div>
+    <div class="intro" data-text="intro"></div>
+    <div class="names"><div class="n1" data-text="name1"></div><div class="amp">&amp;</div><div class="n2" data-text="name2"></div></div>
+    <div class="ask" data-text="ask"></div>
+    <div class="rule"></div>
+    <div class="date" data-text="date"></div>
+    <div class="venue" data-text="venue"></div>
+  </div>
+</div>
+<!--VX_LIB-->
+<script>
+  VX.scene(function (d, tl, seconds) {
+    if (!document.querySelector(".photo")) document.querySelector(".veil").remove();
+    else tl.fromTo(".photo", { scale: 1.12 }, { scale: 1, duration: seconds, ease: "none" }, 0);
+    VX.fit(document.querySelector(".n1")); VX.fit(document.querySelector(".n2"));
+    tl.from(".frame", { opacity: 0, scale: 1.04, duration: 1.2, ease: "power2.out" }, 0.2)
+      .from(".blessing", { opacity: 0, y: -20, duration: 0.9, ease: "power2.out" }, 0.8)
+      .from(".intro", { opacity: 0, duration: 0.8 }, 1.8)
+      .from(".n1", { opacity: 0, x: -60, duration: 0.9, ease: "power3.out" }, 2.6)
+      .from(".amp", { opacity: 0, scale: 0.4, duration: 0.6, ease: "back.out(2)" }, 3.1)
+      .from(".n2", { opacity: 0, x: 60, duration: 0.9, ease: "power3.out" }, 3.4)
+      .from(".ask", { opacity: 0, duration: 0.8 }, 4.5)
+      .from(".rule", { scaleX: 0, duration: 0.7, ease: "power2.out" }, 5.4)
+      .from(".date", { opacity: 0, y: 24, duration: 0.7, ease: "power2.out" }, 5.9)
+      .from(".venue", { opacity: 0, y: 24, duration: 0.7, ease: "power2.out" }, 6.4);
+  });
+</script>
+</body>
+</html>

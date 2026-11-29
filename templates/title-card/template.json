@@ -1,0 +1,28 @@
+{
+  "title": "Title card",
+  "about": "A big title with a smaller line, over the video. For openings and chapter starts.",
+  "renderer": "hyperframes",
+  "kind": "overlay",
+  "duration": 3.5,
+  "fields": [
+    {
+      "id": "title",
+      "label": "Title",
+      "default": "Riya & Arjun"
+    },
+    {
+      "id": "subtitle",
+      "label": "Smaller line",
+      "default": "12 December 2026 · Ahmedabad"
+    },
+    {
+      "id": "shade",
+      "label": "Darken the video behind",
+      "options": [
+        "yes",
+        "no"
+      ],
+      "default": "yes"
+    }
+  ]
+}

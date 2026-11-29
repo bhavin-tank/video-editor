@@ -1,0 +1,12 @@
+{
+  "title": "Lower third",
+  "about": "Name and role of the person speaking, over the video.",
+  "renderer": "hyperframes",
+  "kind": "overlay",
+  "duration": 4,
+  "fields": [
+    {"id": "name", "label": "Name", "default": "Riya Shah"},
+    {"id": "role", "label": "Role or line", "default": "Founder, Studio Nine"},
+    {"id": "side", "label": "Side", "options": ["left", "right"], "default": "left"}
+  ]
+}

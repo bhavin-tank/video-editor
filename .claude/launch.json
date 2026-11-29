@@ -1,0 +1,7 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "vx-ui", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev", "--prefix", "web"], "port": 3210 },
+    { "name": "vx-ui-standin", "runtimeExecutable": "env", "runtimeArgs": ["VX_CLAUDE_BIN=/Users/digipe/Projects/video-editor/tests/fake_claude.py", "npm", "run", "dev", "--prefix", "web"], "port": 3210 }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "title": "Festival greeting",
+  "about": "A greeting post for Diwali, Navratri, Uttarayan, Eid, New Year and other days, with the client's name or logo.",
+  "renderer": "hyperframes",
+  "kind": "video",
+  "duration": 8,
+  "fields": [
+    {
+      "id": "greeting",
+      "label": "Greeting",
+      "default": "શુભ દીપાવલી"
+    },
+    {
+      "id": "message",
+      "label": "Message",
+      "default": "May this Diwali bring light, joy and prosperity to your home."
+    },
+    {
+      "id": "from",
+      "label": "From",
+      "default": "Team Studio Nine"
+    },
+    {
+      "id": "sparks",
+      "label": "Floating lights",
+      "options": [
+        "yes",
+        "no"
+      ],
+      "default": "yes"
+    }
+  ]
+}

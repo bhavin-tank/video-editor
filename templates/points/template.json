@@ -1,0 +1,13 @@
+{
+  "title": "Points",
+  "about": "A heading with up to six short points that appear one after another: steps, reasons, features. The main scene of an explainer.",
+  "renderer": "hyperframes",
+  "kind": "video",
+  "duration": 8,
+  "fields": [
+    {"id": "kicker", "label": "Small line above (Step 1, Why us)", "default": "Why us"},
+    {"id": "heading", "label": "Heading", "default": "Three reasons clients stay"},
+    {"id": "points", "label": "Points", "type": "lines", "default": ["Drafts in two days", "One fixed price", "Edits until you are happy"]},
+    {"id": "marks", "label": "Mark before each point", "options": ["numbers", "dots", "ticks"], "default": "numbers"}
+  ]
+}

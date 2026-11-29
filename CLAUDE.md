@@ -1,0 +1,117 @@
+# vx: local AI video editor for the agency
+
+Claude Code is the editor. Scripts turn footage into text and images Claude can read; Claude writes an edit decision list (`edl.json`); FFmpeg renders it; Claude checks the result. The full plan and roadmap are in [docs/PLAN.md](docs/PLAN.md).
+
+## Decisions
+
+- Footage, analysis and rendering stay on this Mac. Only transcripts and small sampled frames go to Claude.
+- Languages: Hindi / Hinglish, Gujarati, English.
+- Delivery: MP4 plus a Premiere Pro timeline (`.otio` and Final Cut 7 XML).
+- Raw footage lives on an external SSD. Set `media_root` in `vx.toml` (or `VX_MEDIA_ROOT`) to it.
+- Graphics: HyperFrames by default, Remotion for templates that need it (free only for companies of 3 people or fewer; the agency is within that), plain captions by FFmpeg libass.
+- Analyse once: every finding is stored per file fingerprint in the job's `catalog.db`. Never re-analyse a file that is already cataloged.
+
+## Commands
+
+Run with `uv run vx <command>`.
+
+| Command | Does |
+|---|---|
+| `doctor` | Checks tools, models, fonts, disk, memory |
+| `new <client/job> --footage <dir>` | Creates a job folder under the media root |
+| `ingest <job>` | Inventory and 540p proxies; skips files already done |
+| `status <job>` / `files <job>` | What is analysed; file facts as JSON lines |
+| `transcribe <job> [-l hi]` | Word-timed speech to text; cached per file |
+| `pack <job>` | Writes `edl/transcript_pack.md` for the editor to read |
+| `words <job> <file> --from --to` | Word index and times, for placing cuts |
+| `correct <job> <file> <index> "text"` | Fixes a caption word permanently |
+| `view <job> <file> <start> <end>` | Filmstrip and waveform image of a moment |
+| `autocut <job>` | Starting EDL: speech kept, silences removed |
+| `log <job>` | Measures every clip once (sharpness, shake, exposure, loud moments, faces); writes `edl/footage_log.md` |
+| `shots <job> [--json]` | The footage log: usable shots with scores and labels |
+| `sheets <job>` | Contact sheets of shots still unlabelled |
+| `label <job> <file.json>` | Saves shot labels permanently |
+| `beats <job> <song>` | Tempo, beats and energy curve; cached |
+| `beatcut <job> <picks.json>` | EDL that cuts picked shots on the beat |
+| `sync <job>` | Places every clip on one master clock by sound; measures drift |
+| `events <job> [--name 1=haldi]` | Groups clips into events by time; saves names in `job.yaml` |
+| `multicam <job> <spec.json>` | Chapter EDL cutting between synced cameras, recorder sound |
+| `film <job> <title> <chapters...>` | Joins chapter EDLs into one film EDL |
+| `shorts <job> <picks.json>` | One EDL per picked moment of a long recording (word ranges), ranked; notes on mid-sentence edges and length |
+| `reshape <job> [edl] --to 1:1 ...` | Same cut in 9:16, 4:5, 1:1 or 16:9; reports how much picture a crop keeps |
+| `translate <job> <lang> [--edl X] [--save sheet]` | Writes the sheet of lines to translate, or stores a filled sheet permanently |
+| `srt <job> [edl]` | Subtitle file for a cut |
+| `cover <job> [edl] [--at T]` | Sheet of candidate cover frames, or one full-size still from the original |
+| `templates [name]` | Graphic templates and their fields |
+| `graphic <job> <spec.json>` | A whole video from a template (invitation, greeting, quote, slideshow), with optional music |
+| `explainer <job> <spec.json> [--plan]` | Template scenes in order as one video, each timed to its own voice recording, music kept under the voice |
+| `style learn <video> --name X` | Measures a reference video and saves it as a style |
+| `style show [X]` / `style look X <file>` | Shows a style; saves what was read from its frames |
+| `style match <video> X` | Compares a render's numbers with a style |
+| `validate <job> [edl]` | Checks an EDL against the real files |
+| `render <job> [edl] [--final]` | Draft from proxies by default; final from originals. Verifies after. Refuses when the drive is nearly full |
+| `batch <job> [edls...] [--all] [--final] [--export]` | Renders several EDLs one after another; a failure does not stop the rest; skips renders that are up to date |
+| `verify <job> <video> [edl]` | Duration, loudness, black frames, cut sheet |
+| `export <job> [edl]` | Premiere timeline |
+| `cost <job> [--cap N] [--default]` | What the AI editor has spent on the job in the UI, and its cap in US dollars |
+| `ui` | Starts the web UI at http://localhost:3210 |
+| `api <name> [json]` | One JSON answer for the UI (jobs, job, files, edl, words, shots, styles, settings, presets, usage). A few calls save small settings (brief, preset, cap, usage record) |
+
+Tests: `uv run pytest` (generates synthetic footage; needs ffmpeg).
+
+## Job folder
+
+`<media_root>/<client>/<job>/` holds `brief.md`, `job.yaml`, optional `cameras.yaml` (camera name, path glob, LUT), `catalog.db`, `cache/`, `edl/`, `renders/`, and `ui/` (the UI's chat history and Claude session id). Footage is read in place and never modified.
+
+## Web UI (`web/`, Next.js)
+
+The UI holds no state of its own: it reads through `vx api`, runs the same `vx` commands, and shows files from the job folder.
+
+- `engine/api.py`: every JSON view. Add a view there, not in TypeScript.
+- `web/lib/vx.ts`: the engine bridge, the list of commands the UI may start (`COMMANDS`), and the queue that runs one at a time. The queue is saved in `.vx/queue.json` on every change of state; after a restart, waiting commands carry on and a command that was cut off runs again. A batch is checked whole before any of it is queued. The Mac is kept awake (`caffeinate`) while a command runs.
+- `web/lib/claude.ts`: runs `claude -p` for a job with a fixed tool allowlist, resumes the job's session, writes `ui/chat.jsonl`. Before each turn it reads the job's spend (`engine/usage.py`, `ui/usage.jsonl`), refuses when the cap is reached, and passes what is left as `--max-budget-usd`. The cap is `cost_cap_usd` in `vx.toml` (default 10) or in the job's `job.yaml`; 0 means none. Sessions run in a terminal are not counted.
+- `web/lib/files.ts`, `web/lib/guard.ts`: files are served only from the media root, the styles folder and the job's footage folders; requests from other sites or host names are refused. Keep both checks on every route.
+- Next.js here is newer than most documentation: read `web/node_modules/next/dist/docs/` before changing routing or config.
+- Check with `npx tsc --noEmit` and `npm run build` in `web/`. `VX_CLAUDE_BIN` points the chat at a stand-in script for testing: `tests/fake_claude.py`, started by the `vx-ui-standin` entry in `.claude/launch.json`.
+
+## EDL
+
+Schema in [engine/edl.py](engine/edl.py). Times are seconds; `in` / `out` are source positions, `at` is a timeline position. Segments play in list order. B-roll is video-only and never adds length. Unknown fields are rejected. `captions.translation: "en"` shows the saved translation of each spoken line instead of the spoken words; translations are stored per source file like transcripts.
+
+## Graphics (`templates/`, `presets/`, `overlays/`)
+
+- A template is `templates/<name>/template.json` (kind `overlay` or `video`, renderer, fields) plus `index.html`, a HyperFrames composition. `templates/_shared/vx.js` fills text, applies the preset and registers the GSAP timeline; the engine writes size, length, data and the libraries into the page (`engine/graphics.py`).
+- EDL `overlays: [{id, template, at, duration, data}]` are drawn once as transparent ProRes 4444, cached by content in `cache/overlays/`, and laid over the cut before captions.
+- `presets/<client>.yaml` over `presets/default.yaml` gives colours, fonts and logo. Never hard-code a client's colours in a template. The UI's Client looks page edits them through `graphics.save_preset`, which checks every value and keeps a copy of the logo in `presets/logos/`.
+- An explainer (`graphics.story`) is a list of scenes `{template, data, duration, voice}`. A scene with a voice file lasts as long as the recording plus a short pause. Overlay templates used as scenes sit on the preset's background colour. Field type `lines` is a list of strings (`points` template).
+- HyperFrames and GSAP are installed in `overlays/` (`npm install` there). Telemetry is switched off on every call. Check `npx hyperframes render --help` there before changing flags; the tool changes often.
+- Remotion is installed in `overlays/remotion` (`npm install` there) for templates with `"renderer": "remotion"`: the React source is `overlays/remotion/src/<name>.tsx`, registered in `Root.tsx`. It is free only for companies of 3 people or fewer (the agency confirmed 3 or fewer on 2026-11-29); at 4 or more it needs a paid licence. No licence key is passed, so it sends no usage reports. See `overlays/remotion/README.md`.
+
+## Editing workflow
+
+1. Read `brief.md` and the catalog (`vx files`, `vx status`). Do not open raw video.
+2. Propose the plan in plain language and wait for approval.
+3. Write `edl/edl.json`, run `vx validate`.
+4. `vx render` (draft). Read the cut sheet and the verify report. Fix problems; at most two self-retries.
+5. Show the draft. Apply feedback by editing the EDL; unchanged segments come from cache.
+6. `vx render --final`, then `vx export`.
+
+## Rules
+
+- Read [LESSONS.md](LESSONS.md) before changing the renderer. Add a rule there whenever a render bug is found and fixed.
+- Report measured results (`vx verify`), not assumptions.
+- Do not add models or libraries with non-commercial licences (InsightFace models, RMBG-2.0, MatAnyone).
+
+## Status
+
+All nine phases are built: engine core; transcription and captions; footage log and beat cutting; audio sync, event map, multicam chapters and merged film; style learning and match report; the web UI; shorts from long recordings, other shapes, translated captions, subtitle files and cover frames; graphics from templates (nine templates, one of them drawn by Remotion, overlays in the EDL, whole-video graphics, client presets, a Templates page with live preview); hardening (a spending cap per job for the AI editor, a saved queue with batches and a Queue page, `vx batch`, a disk check before rendering, a clear message when the footage drive is unplugged, client looks editable in the UI, explainers from scenes). Skills: `edit-reel`, `revise-edit`, `log-footage`, `edit-highlight`, `edit-wedding-film`, `learn-style`, `clip-shorts`, `repurpose`, `make-graphic`, `make-explainer`.
+
+Everything is tested on synthetic material only (generated clips, system-voice speech, a click track, a noise "recorder", a generated reference reel). Not yet tested on: real camera footage, real room sound across microphones, real faces, real LUTs, real music, real reference reels, Gujarati speech, Premiere Pro import. Thresholds in `engine/shots.py`, `engine/sync.py` and `engine/style.py` are general defaults.
+
+Deferred from the plan: HyperFrames animated captions (titles and templates are built), naming people by face, sound-type detection (only loudness peaks exist), `beat_this` (beats use librosa), dissolves and speed ramps in the renderer, ritual checklist files, punch-in detection in style learning. Not in the UI yet: editing the EDL by hand on the timeline, naming faces, editing `cameras.yaml` and client presets, footage search across jobs, the job-type wizard. The UI's AI editor has only been run against a stand-in for Claude Code, not a signed-in one.
+
+Phase 7 limits: shorts are picked by the editor from the transcript only (no local scoring of moments, no speaker detection, so framing two speakers is set by hand); a short comes from one source file; translated captions are timed per line, not per word; covers carry no title text (phase 8). Phase 8 limits: overlays are not in the Premiere export; the one Remotion template (`stat-counter`) previews as a single frame in the UI, not as motion; animated word-by-word captions are still FFmpeg's, not HyperFrames; templates were checked with system fonts only, no client logo or brand font yet; no folder or photo picker in the UI (paths are typed).
+
+Phase 9 limits: the spend figure is Claude Code's own estimate at API prices and has only been exercised with the stand-in script, not a signed-in Claude Code; only UI turns are counted. Nothing stops a `vx` command in a terminal from running beside the UI's queue. The disk check is a rough estimate. Explainers have no voice of their own (recordings are supplied), hard cuts between scenes, and no captions.
+
+Next: testing on real footage, and the items listed above as deferred.

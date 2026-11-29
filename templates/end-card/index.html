@@ -1,0 +1,35 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; background: transparent; }
+  #root { position: relative; width: {{W}}px; height: {{H}}px; overflow: hidden; background: transparent; font-family: var(--font); color: var(--ink); }
+  .stage { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: calc(var(--u) * 9); box-sizing: border-box; }
+  .panel { position: absolute; inset: 0; background: var(--bg); }
+  .logo { position: relative; max-width: 46%; max-height: 22%; object-fit: contain; margin-bottom: calc(var(--u) * 6); }
+  .line { position: relative; font-weight: 700; font-size: calc(var(--u) * 8); line-height: 1.25; max-width: 100%; max-height: 40%; overflow: hidden; }
+  .contact { position: relative; margin-top: calc(var(--u) * 4); padding: calc(var(--u) * 1.4) calc(var(--u) * 4); border-radius: calc(var(--u) * 5); background: var(--accent); color: var(--bg); font-family: var(--font-body); font-weight: 600; font-size: calc(var(--u) * 3.6); }
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="{{DURATION}}" data-width="{{W}}" data-height="{{H}}" data-fps="{{FPS}}">
+  <div id="stage" class="stage clip" data-start="0" data-duration="{{DURATION}}" data-track-index="1">
+    <div class="panel"></div>
+    <img class="logo" data-image="logo" alt="">
+    <div class="line" data-text="line"></div>
+    <div class="contact" data-text="contact"></div>
+  </div>
+</div>
+<!--VX_LIB-->
+<script>
+  VX.scene(function (d, tl, seconds) {
+    VX.fit(document.querySelector(".line"));
+    tl.from(".panel", { opacity: 0, duration: 0.45, ease: "power1.out" }, 0)
+      .from(".logo", { scale: 0.7, opacity: 0, duration: 0.5, ease: "back.out(1.6)" }, 0.3)
+      .from(".line", { y: 40, opacity: 0, duration: 0.5, ease: "power3.out" }, 0.45)
+      .from(".contact", { scale: 0.8, opacity: 0, duration: 0.4, ease: "back.out(2)" }, 0.75);
+  });
+</script>
+</body>
+</html>

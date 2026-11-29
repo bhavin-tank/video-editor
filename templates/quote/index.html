@@ -1,0 +1,47 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; background: #000; }
+  #root { position: relative; width: {{W}}px; height: {{H}}px; overflow: hidden; background: var(--bg); font-family: var(--font); color: var(--ink); }
+  .stage { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: calc(var(--u) * 9); box-sizing: border-box; }
+  .photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .veil { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.6); }
+  .mark { position: relative; font-size: calc(var(--u) * 22); line-height: 0.6; color: var(--accent); font-family: Georgia, serif; height: calc(var(--u) * 9); }
+  .quote { position: relative; font-weight: 700; font-size: calc(var(--u) * 7.2); line-height: 1.35; max-width: 100%; max-height: 52%; overflow: hidden; }
+  .word { display: inline-block; white-space: pre; }
+  .author { position: relative; margin-top: calc(var(--u) * 6); font-family: var(--font-body); font-size: calc(var(--u) * 3.8); color: var(--accent); }
+  .logo { position: absolute; bottom: calc(var(--u) * 9); left: 50%; transform: translateX(-50%); max-width: 26%; max-height: 8%; object-fit: contain; }
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="{{DURATION}}" data-width="{{W}}" data-height="{{H}}" data-fps="{{FPS}}">
+  <div id="stage" class="stage clip" data-start="0" data-duration="{{DURATION}}" data-track-index="1">
+    <img class="photo" data-image="photo" alt="">
+    <div class="veil"></div>
+    <div class="mark">&ldquo;</div>
+    <div class="quote" data-text="quote"></div>
+    <div class="author" data-text="author"></div>
+    <img class="logo" data-image="logo" alt="">
+  </div>
+</div>
+<!--VX_LIB-->
+<script>
+  VX.scene(function (d, tl, seconds) {
+    if (!document.querySelector(".photo")) document.querySelector(".veil").remove();
+    else tl.fromTo(".photo", { scale: 1 }, { scale: 1.1, duration: seconds, ease: "none" }, 0);
+    var q = document.querySelector(".quote");
+    VX.fit(q, 0.45);
+    var words = q.textContent.split(/\s+/); // whole words only: splitting inside an Indic word breaks its letters
+    q.textContent = "";
+    words.forEach(function (w) { var s = document.createElement("span"); s.className = "word"; s.textContent = w + " "; q.appendChild(s); });
+    var each = Math.min(0.14, 2.6 / words.length);
+    tl.from(".mark", { scale: 0, opacity: 0, duration: 0.5, ease: "back.out(2)" }, 0.2)
+      .from(".word", { opacity: 0, y: 18, duration: 0.4, stagger: each, ease: "power2.out" }, 0.5)
+      .from(".author", { opacity: 0, x: -24, duration: 0.6, ease: "power2.out" }, 0.9 + each * words.length)
+      .from(".logo", { opacity: 0, duration: 0.6 }, 1.2 + each * words.length);
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+{
+  "title": "Number counter",
+  "about": "A number that counts up to its value, with a line above and below: results, milestones, offers. Drawn by Remotion.",
+  "renderer": "remotion",
+  "kind": "video",
+  "duration": 5,
+  "fields": [
+    {"id": "heading", "label": "Line above", "default": "In 2026 we filmed"},
+    {"id": "value", "label": "Number", "default": "120"},
+    {"id": "prefix", "label": "Before the number (₹, #)", "default": ""},
+    {"id": "suffix", "label": "After the number (+, %, k)", "default": "+"},
+    {"id": "label", "label": "Line below", "default": "weddings"},
+    {"id": "note", "label": "Small line", "default": ""},
+    {"id": "grouping", "label": "Commas", "options": ["indian", "international"], "default": "indian"}
+  ]
+}

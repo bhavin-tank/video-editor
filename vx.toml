@@ -1,0 +1,7 @@
+# Where job folders live. Point this at the external SSD, e.g. "/Volumes/SSD/vx".
+# The VX_MEDIA_ROOT environment variable overrides it.
+media_root = "./projects"
+
+# Most the AI editor may spend on one job from the web UI, in US dollars (Claude Code's own estimate at API prices).
+# 0 means no cap. One job can have its own: vx cost <job> --cap 25
+cost_cap_usd = 10

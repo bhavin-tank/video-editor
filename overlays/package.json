@@ -1,0 +1,9 @@
+{
+  "name": "vx-overlays",
+  "private": true,
+  "description": "Graphics renderers for vx. HyperFrames renders HTML templates; GSAP animates them.",
+  "dependencies": {
+    "gsap": "3.14.2",
+    "hyperframes": "0.9.104"
+  }
+}

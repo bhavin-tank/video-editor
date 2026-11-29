@@ -1,0 +1,19 @@
+{
+  "title": "End card",
+  "about": "Closing card with logo, a call to action and contact line. Covers the video.",
+  "renderer": "hyperframes",
+  "kind": "overlay",
+  "duration": 3,
+  "fields": [
+    {
+      "id": "line",
+      "label": "Call to action",
+      "default": "Book your shoot today"
+    },
+    {
+      "id": "contact",
+      "label": "Contact line",
+      "default": "@studionine · 98765 43210"
+    }
+  ]
+}

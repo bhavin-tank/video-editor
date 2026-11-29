@@ -1,0 +1,25 @@
+{
+  "title": "Quote",
+  "about": "A quote, tip or testimonial line with the person's name.",
+  "renderer": "hyperframes",
+  "kind": "video",
+  "duration": 7,
+  "fields": [
+    {
+      "id": "quote",
+      "label": "Quote",
+      "default": "Good design is good business."
+    },
+    {
+      "id": "author",
+      "label": "Who said it",
+      "default": "Thomas Watson Jr."
+    },
+    {
+      "id": "photo",
+      "label": "Background photo (optional)",
+      "type": "image",
+      "default": ""
+    }
+  ]
+}

@@ -1,0 +1,53 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; background: #000; }
+  #root { position: relative; width: {{W}}px; height: {{H}}px; overflow: hidden; background: var(--bg); font-family: var(--font); color: var(--ink); }
+  .stage { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: calc(var(--u) * 9); box-sizing: border-box; }
+  .slide { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; }
+  .backdrop { filter: blur(calc(var(--u) * 4)) brightness(0.5); transform: scale(1.2); }
+  .fitted { object-fit: contain; }
+  .veil { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,0) 45%, rgba(0,0,0,0.7)); }
+  .words { position: absolute; left: 0; right: 0; bottom: calc(var(--u) * 16); padding: 0 calc(var(--u) * 8); text-shadow: 0 calc(var(--u) * 0.3) calc(var(--u) * 2) rgba(0, 0, 0, 0.6); }
+  .title, .closing { font-weight: 700; font-size: calc(var(--u) * 9); line-height: 1.25; max-height: calc(var(--u) * 24); overflow: hidden; }
+  .subtitle { font-family: var(--font-body); font-size: calc(var(--u) * 3.8); letter-spacing: 0.06em; margin-top: calc(var(--u) * 1.5); color: var(--accent); }
+  .closing { position: absolute; left: 0; right: 0; bottom: calc(var(--u) * 18); padding: 0 calc(var(--u) * 8); opacity: 0; }
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="{{DURATION}}" data-width="{{W}}" data-height="{{H}}" data-fps="{{FPS}}">
+  <div id="stage" class="stage clip" data-start="0" data-duration="{{DURATION}}" data-track-index="1">
+    <div id="slides"></div>
+    <div class="veil"></div>
+    <div class="words"><div class="title" data-text="title"></div><div class="subtitle" data-text="subtitle"></div></div>
+    <div class="closing" data-text="closing"></div>
+  </div>
+</div>
+<!--VX_LIB-->
+<script>
+  VX.scene(function (d, tl, seconds) {
+    var photos = d.photos || [], box = document.getElementById("slides"), fade = 0.8;
+    var each = photos.length ? seconds / photos.length : seconds;
+    photos.forEach(function (src, i) {
+      // a photo of another shape is shown whole over a blurred copy of itself, never cropped through a face
+      ["slide backdrop", "slide fitted"].forEach(function (cls, layer) {
+        var img = document.createElement("img");
+        img.className = cls; img.src = src; img.alt = "";
+        box.appendChild(img);
+        var start = i * each;
+        tl.to(img, { opacity: 1, duration: i ? fade : 0.01, ease: "power1.inOut" }, Math.max(0, start - fade / 2));
+        if (layer) tl.fromTo(img, { scale: i % 2 ? 1.08 : 1 }, { scale: i % 2 ? 1 : 1.08, duration: each + fade, ease: "none" }, Math.max(0, start - fade / 2));
+        if (i < photos.length - 1) tl.to(img, { opacity: 0, duration: fade, ease: "power1.inOut" }, start + each - fade / 2);
+      });
+    });
+    VX.fit(document.querySelector(".title"));
+    var shown = Math.min(3.2, seconds * 0.4);
+    tl.from(".words", { opacity: 0, y: 30, duration: 0.8, ease: "power2.out" }, 0.4)
+      .to(".words", { opacity: 0, duration: 0.6 }, shown);
+    if (document.querySelector(".closing")) tl.to(".closing", { opacity: 1, duration: 0.8 }, seconds - Math.min(3, seconds * 0.3));
+  });
+</script>
+</body>
+</html>

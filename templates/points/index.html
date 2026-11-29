@@ -1,0 +1,60 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; background: #000; }
+  #root { position: relative; width: {{W}}px; height: {{H}}px; overflow: hidden; background: radial-gradient(120% 90% at 20% 10%, var(--bg2) 0%, var(--bg) 60%); font-family: var(--font); color: var(--ink); }
+  .stage { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; padding: calc(var(--u) * 9); box-sizing: border-box; }
+  .wide .stage { padding: calc(var(--u) * 8) calc(var(--u) * 16); }
+  .kicker { color: var(--accent); font-family: var(--font-body); font-weight: 600; font-size: calc(var(--u) * 3.6); letter-spacing: calc(var(--u) * 0.25); text-transform: uppercase; line-height: 1.4; }
+  .heading { font-weight: 800; font-size: calc(var(--u) * 7.6); line-height: 1.25; margin-top: calc(var(--u) * 1.5); max-height: 30%; overflow: hidden; }
+  .rule { width: calc(var(--u) * 14); height: calc(var(--u) * 0.7); border-radius: var(--u); background: var(--accent); margin: calc(var(--u) * 4) 0 calc(var(--u) * 5); transform-origin: left center; }
+  .list { display: flex; flex-direction: column; gap: calc(var(--u) * 3.4); }
+  .point { display: flex; align-items: flex-start; gap: calc(var(--u) * 3); font-family: var(--font-body); font-weight: 500; font-size: calc(var(--u) * 4.8); line-height: 1.4; }
+  .mark { flex: none; width: calc(var(--u) * 7); height: calc(var(--u) * 7); border-radius: 50%; background: var(--accent); color: var(--bg); font-family: var(--font); font-weight: 800;
+          font-size: calc(var(--u) * 3.8); line-height: calc(var(--u) * 7); text-align: center; }
+  .dots .mark { width: calc(var(--u) * 2.2); height: calc(var(--u) * 2.2); margin-top: calc(var(--u) * 2.2); }
+  .many .point { font-size: calc(var(--u) * 4.1); }
+  .many .list { gap: calc(var(--u) * 2.4); }
+  .logo { position: absolute; right: calc(var(--u) * 7); bottom: calc(var(--u) * 7); max-width: 22%; max-height: 7%; object-fit: contain; }
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="{{DURATION}}" data-width="{{W}}" data-height="{{H}}" data-fps="{{FPS}}">
+  <div id="stage" class="stage clip" data-start="0" data-duration="{{DURATION}}" data-track-index="1">
+    <div class="kicker" data-text="kicker"></div>
+    <div class="heading" data-text="heading"></div>
+    <div class="rule"></div>
+    <div class="list" id="list"></div>
+    <img class="logo" data-image="logo" alt="">
+  </div>
+</div>
+<!--VX_LIB-->
+<script>
+  VX.scene(function (d, tl, seconds) {
+    var points = (Array.isArray(d.points) ? d.points : String(d.points || "").split("\n")).map(function (p) { return String(p).trim(); }).filter(Boolean).slice(0, 6);
+    var list = document.getElementById("list");
+    if (d.marks === "dots") list.classList.add("dots");
+    if (points.length > 4) document.getElementById("root").classList.add("many");
+    points.forEach(function (p, i) {
+      var row = document.createElement("div"); row.className = "point";
+      var mark = document.createElement("div"); mark.className = "mark";
+      mark.textContent = d.marks === "numbers" ? String(i + 1) : d.marks === "ticks" ? "✓" : "";
+      var text = document.createElement("div"); text.textContent = p;
+      row.appendChild(mark); row.appendChild(text); list.appendChild(row);
+    });
+    VX.fit(document.querySelector(".heading"), 0.55);
+    // points arrive across the first 70% of the scene, so a voice can talk through them and the last one still has time to be read
+    var first = 1.1, last = Math.max(first, seconds * 0.7 - 0.5);
+    var each = points.length > 1 ? Math.min(1.6, (last - first) / (points.length - 1)) : 0;
+    tl.from(".kicker", { opacity: 0, y: 16, duration: 0.4, ease: "power2.out" }, 0.15)
+      .from(".heading", { opacity: 0, y: 24, duration: 0.5, ease: "power2.out" }, 0.3)
+      .from(".rule", { scaleX: 0, duration: 0.45, ease: "power3.out" }, 0.65)
+      .from(".point", { opacity: 0, x: -30, duration: 0.45, stagger: each, ease: "power2.out" }, first)
+      .from(".mark", { scale: 0, duration: 0.4, stagger: each, ease: "back.out(2)" }, first)
+      .from(".logo", { opacity: 0, duration: 0.5 }, 0.8);
+  });
+</script>
+</body>
+</html>

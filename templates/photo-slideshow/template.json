@@ -1,0 +1,30 @@
+{
+  "title": "Photo slideshow",
+  "about": "Photos shown one after another with a slow move and crossfade, an opening title and an optional closing line. The length is shared equally between the photos.",
+  "renderer": "hyperframes",
+  "kind": "video",
+  "duration": 15,
+  "fields": [
+    {
+      "id": "photos",
+      "label": "Photos, in order",
+      "type": "images",
+      "default": []
+    },
+    {
+      "id": "title",
+      "label": "Opening title",
+      "default": "Riya & Arjun"
+    },
+    {
+      "id": "subtitle",
+      "label": "Smaller line",
+      "default": "Pre-wedding · Udaipur"
+    },
+    {
+      "id": "closing",
+      "label": "Closing line (optional)",
+      "default": ""
+    }
+  ]
+}
