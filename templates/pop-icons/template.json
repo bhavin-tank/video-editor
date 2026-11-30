@@ -1,0 +1,10 @@
+{
+  "title": "Pop-up icons",
+  "about": "Emoji or small pictures that pop in at set times while someone speaks, wobble and pop out again: money when money is mentioned, a bike when a bike is. Each sits where you put it, above the captions.",
+  "renderer": "hyperframes",
+  "kind": "overlay",
+  "duration": 10,
+  "fields": [
+    {"id": "items", "label": "Icons, one per line: seconds | emoji or picture file | x,y in percent of the frame | size in percent of the width | seconds shown | gold (optional, tints a grey icon gold)", "type": "lines", "default": ["0.5 | 💰 | 50,16 | 22 | 1.6", "2.5 | 🏍️ | 50,16 | 22 | 1.6"]}
+  ]
+}

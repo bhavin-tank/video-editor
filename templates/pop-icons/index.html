@@ -1,0 +1,44 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; background: transparent; }
+  #root { position: relative; width: {{W}}px; height: {{H}}px; overflow: hidden; background: transparent; font-family: "Apple Color Emoji", "Noto Color Emoji", sans-serif; }
+  #icons { position: absolute; inset: 0; }
+  .icon { position: absolute; transform: translate(-50%, -50%); line-height: 1; white-space: nowrap; opacity: 0; filter: drop-shadow(0 calc(var(--u) * 0.6) calc(var(--u) * 1.4) rgba(0,0,0,0.55)); }
+  .icon img { display: block; width: 100%; height: auto; }
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="{{DURATION}}" data-width="{{W}}" data-height="{{H}}" data-fps="{{FPS}}">
+  <div id="icons" class="clip" data-start="0" data-duration="{{DURATION}}" data-track-index="1"></div>
+</div>
+<!--VX_LIB-->
+<script>
+  VX.scene(function (d, tl, seconds) {
+    var box = document.getElementById("icons");
+    var items = (Array.isArray(d.items) ? d.items : String(d.items || "").split("\n")).map(function (x) { return String(x).trim(); }).filter(Boolean).slice(0, 24);
+    items.forEach(function (line, i) {
+      var p = line.split("|").map(function (x) { return x.trim(); });
+      if (p.length < 2) return;
+      var at = Math.max(0.02, parseFloat(p[0]) || 0), what = p[1];
+      var xy = (p[2] || "50,16").split(","), size = parseFloat(p[3]) || 22, hold = parseFloat(p[4]) || 1.6, gold = (p[5] || "") === "gold";
+      var el = document.createElement("div"); el.className = "icon";
+      el.style.left = (parseFloat(xy[0]) || 50) + "%"; el.style.top = (parseFloat(xy[1]) || 16) + "%";
+      if (/\.(png|jpe?g|webp|svg)$/i.test(what)) {
+        var img = document.createElement("img"); img.src = what; el.appendChild(img); el.style.width = size + "%";
+      } else { el.textContent = what; el.style.fontSize = (VX.width * size / 100) + "px"; }
+      if (gold) el.style.filter = "sepia(1) saturate(5) hue-rotate(-12deg) brightness(1.15) drop-shadow(0 0 " + (VX.width * 0.012) + "px rgba(0,0,0,0.6))";
+      box.appendChild(el);
+      var end = Math.min(seconds - 0.05, at + hold), tilt = i % 2 ? 8 : -8;
+      // set, not fromTo: fromTo would draw its start state from time 0
+      tl.set(el, { opacity: 1, scale: 0.2, rotation: -tilt * 2 }, at);
+      tl.to(el, { scale: 1, rotation: 0, duration: 0.28, ease: "back.out(2.4)", immediateRender: false }, at);
+      tl.to(el, { rotation: tilt, y: -VX.height * 0.006, duration: Math.max(0.1, (end - at - 0.5) / 2), ease: "sine.inOut", yoyo: true, repeat: 1, immediateRender: false }, at + 0.3);
+      tl.to(el, { scale: 0.2, opacity: 0, duration: 0.18, ease: "power2.in", immediateRender: false }, Math.max(at + 0.3, end - 0.18));
+    });
+  });
+</script>
+</body>
+</html>
